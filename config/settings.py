@@ -71,7 +71,7 @@ ROOT_URLCONF = "config.urls"
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [],
+        "DIRS": [BASE_DIR / "templates"],
         "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": [
@@ -125,9 +125,13 @@ USE_TZ = True
 
 # 정적 파일 — frontend/를 그대로 서빙해서 별도 서버 없이 화면을 확인할 수 있게 한다.
 # DEBUG=True + runserver 조합에서는 collectstatic 없이 STATICFILES_DIRS가 바로 서빙된다.
-# 결과: http://127.0.0.1:8000/static/staff/index.html , /static/admin/index.html
+# 화면은 /staff/, /dashboard/의 Django 템플릿으로 렌더링한다.
+# collectstatic 결과는 향후 WEB 서버에서 STATIC_URL 경로로 제공할 수 있다.
 STATIC_URL = "static/"
-STATICFILES_DIRS = [BASE_DIR / "frontend"]
+STATICFILES_DIRS = [BASE_DIR / "static"]
+STATIC_ROOT = BASE_DIR / "staticfiles"
+KAKAO_MAP_JS_KEY = os.environ.get("KAKAO_MAP_JS_KEY", "")
+LOGIN_URL = "/login/"
 
 DEFAULT_AUTO_FIELD = "django.db.models.AutoField"
 

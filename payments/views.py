@@ -1,4 +1,4 @@
-﻿import hashlib
+import hashlib
 import json
 from uuid import uuid4
 
@@ -78,13 +78,13 @@ def process_mock_payment(request):
         return redirect('payment:checkout')
     data = form.cleaned_data
     if data['attempt'] != request.session.get('payment_attempt'):
-        request.session['payment_error'] = '寃곗젣 ?붾㈃???덈줈 ?닿퀬 ?ㅼ떆 ?쒕룄?댁＜?몄슂.'
+        request.session['payment_error'] = '결제 화면을 새로 열고 다시 시도해주세요.'
         return redirect('payment:checkout')
     fingerprint = hashlib.sha256(json.dumps(data, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
     previous = request.session.get('payment_receipt')
     if previous and previous.get('attempt') == data['attempt']:
         if previous.get('fingerprint') != fingerprint:
-            request.session['payment_error'] = '泥섎━??寃곗젣 ?붿껌?낅땲?? 寃곗젣 ?붾㈃???ㅼ떆 ?댁뼱二쇱꽭??'
+            request.session['payment_error'] = '이미 처리된 결제 요청입니다. 결제 화면을 다시 열어주세요.'
             return redirect('payment:checkout')
     else:
         receipt = create_mock_receipt(data)

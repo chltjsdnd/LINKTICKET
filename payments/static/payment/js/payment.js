@@ -61,7 +61,7 @@
   $$('[data-discount]').forEach(el=>el.addEventListener('change',()=>{state.discount=el.value;save();render();}));
   $('[data-reset]')?.addEventListener('click',()=>{state.seats=[];save();render();});
   $('[data-next]')?.addEventListener('click',e=>{if(!state.seats.length){e.preventDefault();toast('좌석을 1개 이상 선택해주세요.');}else save();});
-  $$('[data-demo]').forEach(el=>el.addEventListener('click',()=>toast('이 메뉴는 다른 담당자의 화면 통합 후 연결됩니다.')));
+  $$('[data-demo]').forEach(el=>el.addEventListener('click',()=>toast('이 기능은 백엔드 연결 예정입니다. 현재는 Mock 예매 체험만 지원합니다.')));
   $$('[data-like]').forEach(el=>el.addEventListener('click',()=>{const pressed=el.getAttribute('aria-pressed')==='true';el.setAttribute('aria-pressed',String(!pressed));el.textContent=pressed?'♡ 찜하기':'♥ 찜 완료';toast(pressed?'찜을 해제했습니다.':'찜 목록에 담았습니다. (현재 화면 데모)');}));
   $$('[data-share]').forEach(el=>el.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(location.href);toast('현재 페이지 주소를 복사했습니다.');}catch(_){modal('공유하기',location.href);}}));
   $('[data-seat-help]')?.addEventListener('click',()=>modal('좌석 선택 안내','선택한 등급의 진한 색 좌석만 선택할 수 있습니다. 파란색은 현재 선택, 사선은 다른 등급, 분홍색 ×는 예매 완료입니다. 최대 4매까지 선택할 수 있습니다.\n잔여 수량과 좌석 배치는 임시 데이터입니다. 실제 좌석을 확보하지 않습니다.'));

@@ -1,4 +1,4 @@
-﻿import re
+import re
 from django import forms
 from .mock_data import DATES, PRICING, CARDS, SEATS
 from .mock_services import METHODS, INSTALLMENTS
@@ -8,10 +8,10 @@ class MockPaymentForm(forms.Form):
     grade = forms.ChoiceField(choices=[(g, g) for g in PRICING])
     seats = forms.JSONField()
     discount = forms.ChoiceField(choices=[(x, x) for x in ('none', 'youth', 'coupon')])
-    method = forms.ChoiceField(choices=[(m, m) for m in METHODS], error_messages={'required': '寃곗젣?섎떒???좏깮?댁＜?몄슂.'})
+    method = forms.ChoiceField(choices=[(m, m) for m in METHODS], error_messages={'required': '결제수단을 선택해주세요.'})
     card = forms.ChoiceField(required=False, choices=[(c, c) for c in CARDS])
     installment = forms.ChoiceField(required=False, choices=[(i, i) for i in INSTALLMENTS])
-    approval_code = forms.CharField(max_length=20, error_messages={'required': '?뚯뒪???뱀씤 肄붾뱶 DEMO瑜??낅젰?댁＜?몄슂.'})
+    approval_code = forms.CharField(max_length=20, error_messages={'required': '테스트 승인 코드 DEMO를 입력해주세요.'})
     terms_finance = forms.BooleanField(required=True)
     terms_privacy = forms.BooleanField(required=True)
     terms_provider = forms.BooleanField(required=True)
@@ -20,31 +20,31 @@ class MockPaymentForm(forms.Form):
     def clean_seats(self):
         seats = self.cleaned_data['seats']
         if not isinstance(seats, list) or not 1 <= len(seats) <= 4:
-            raise forms.ValidationError('醫뚯꽍??1~4留??좏깮?댁＜?몄슂.')
+            raise forms.ValidationError('좌석을 1~4개 선택해주세요.')
         if any(not isinstance(s, str) or not re.fullmatch(r'[1-9][0-9]?-[1-9][0-9]?', s) for s in seats):
-            raise forms.ValidationError('?щ컮瑜?醫뚯꽍???좏깮?댁＜?몄슂.')
+            raise forms.ValidationError('올바른 좌석을 선택해주세요.')
         if len(set(seats)) != len(seats):
-            raise forms.ValidationError('以묐났 醫뚯꽍? ?좏깮?????놁뒿?덈떎.')
+            raise forms.ValidationError('중복 좌석은 선택할 수 없습니다.')
         for seat in seats:
             if seat not in SEATS or SEATS[seat]['status'] != 'available':
-                raise forms.ValidationError('?좏깮?????녿뒗 醫뚯꽍?낅땲??')
+                raise forms.ValidationError('선택할 수 없는 좌석입니다.')
         return seats
 
     def clean_approval_code(self):
         value = self.cleaned_data['approval_code']
         if value != 'DEMO':
-            raise forms.ValidationError('?뚯뒪???뱀씤 肄붾뱶??DEMO?낅땲??')
+            raise forms.ValidationError('테스트 승인 코드는 DEMO입니다.')
         return value
 
     def clean(self):
         data = super().clean()
         if data.get('grade') and data.get('seats'):
             if any(SEATS[seat]['grade'] != data['grade'] for seat in data['seats']):
-                self.add_error('seats', '?좏깮???깃툒???랁븯??醫뚯꽍留??덈ℓ?????덉뒿?덈떎.')
-        if data.get('method') == '?좎슜移대뱶':
+                self.add_error('seats', '선택한 등급의 좌석만 예매할 수 있습니다.')
+        if data.get('method') == '신용카드':
             if not data.get('card'):
-                self.add_error('card', '移대뱶?щ? ?좏깮?댁＜?몄슂.')
+                self.add_error('card', '카드사를 선택해주세요.')
             if not data.get('installment'):
-                self.add_error('installment', '?좊? 媛쒖썡???좏깮?댁＜?몄슂.')
+                self.add_error('installment', '할부 개월을 선택해주세요.')
         return data
 

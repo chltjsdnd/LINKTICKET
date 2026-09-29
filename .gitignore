@@ -13,3 +13,4 @@ db.sqlite3
 *.env
 secrets.yml
 vault_pass.txt
+staticfiles/

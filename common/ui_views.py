@@ -1,0 +1,201 @@
+from django import forms
+from django.contrib import messages
+from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.forms import PasswordChangeForm
+from django.core.paginator import Paginator
+from django.http import Http404
+from django.shortcuts import render, redirect, get_object_or_404
+from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.csrf import ensure_csrf_cookie
+from django.views.decorators.http import require_POST
+from accounts.serializers import RegisterSerializer
+from catalog.models import Performance
+from notices.models import Notice
+from .ui_data import SHOWS, GENRES, DEMO_NOTICES
+
+
+def catalog_rows():
+    rows = list(Performance.objects.filter(performance_status='PUBLISHED').prefetch_related('schedules'))
+    if not rows:
+        return [dict(x) for x in SHOWS], True
+    result = []
+    for p in rows:
+        schedule = p.schedules.order_by('performance_date').first()
+        result.append(dict(id=str(p.pk), title=p.performance_name, artist=p.performance_name, genre=p.genre,
+            category=p.get_genre_display(), venue=p.venue_name, region=p.address.split(' ')[0],
+            date=str(schedule.performance_date) if schedule else '', price=p.base_price, image='',
+            tags=[p.get_genre_display()], demo=False, description=p.description))
+    return result, False
+
+
+def page(request, template, data=None, **kwargs):
+    data = data or {}
+    data.update(kwargs)
+    data.setdefault('genres', GENRES)
+    return render(request, template, data)
+
+
+def home(request):
+    shows, demo = catalog_rows()
+    return page(request, 'ui/home.html', shows=shows[:6], demo=demo, notices=notice_rows()[:5], active='home')
+
+
+def performances(request):
+    shows, demo = catalog_rows()
+    q = request.GET.get('q', '').strip()
+    genre = request.GET.get('genre', 'all')
+    region = request.GET.get('region', '')
+    date = request.GET.get('date', '')
+    price = request.GET.get('price', '')
+    rows = [x for x in shows if (not q or q.lower() in (x['title']+x['venue']).lower()) and
+            (genre == 'all' or x['genre'] == genre) and (not region or region in x['region']) and
+            (not date or x['date'] == date)]
+    if price in ('50000', '100000', '150000'):
+        rows = [x for x in rows if x['price'] <= int(price)]
+    sort = request.GET.get('sort', 'new')
+    rows.sort(key=lambda x: x['price'] if sort == 'price' else x['date'], reverse=sort == 'new')
+    query = request.GET.copy()
+    query.pop('page', None)
+    return page(request, 'ui/performances.html', shows=Paginator(rows, 8).get_page(request.GET.get('page')),
+        count=len(rows), demo=demo, q=q, genre=genre, region=region, date=date, price=price, sort=sort,
+        query=query.urlencode(), active='performances')
+
+
+def detail(request, show_id):
+    if show_id.startswith('demo-'):
+        show = next((dict(s) for s in SHOWS if s['id'] == show_id), None)
+        if not show:
+            raise Http404
+        schedules = []
+    else:
+        p = get_object_or_404(Performance, pk=show_id, performance_status='PUBLISHED')
+        show = dict(id=str(p.pk), title=p.performance_name, category=p.get_genre_display(), venue=p.venue_name,
+            description=p.description, price=p.base_price, image='', demo=False)
+        schedules = p.schedules.order_by('performance_date')
+    return page(request, 'ui/detail.html', show=show, schedules=schedules, active='performances')
+
+
+@ensure_csrf_cookie
+def signin(request):
+    error = ''
+    target = request.GET.get('next') or request.POST.get('next') or reverse('ui:mypage')
+    if not url_has_allowed_host_and_scheme(target, {request.get_host()}, require_https=request.is_secure()):
+        target = reverse('ui:mypage')
+    if request.method == 'POST':
+        user = authenticate(request, username=request.POST.get('username'), password=request.POST.get('password'))
+        if user:
+            login(request, user)
+            return redirect(target)
+        error = '아이디 또는 비밀번호를 확인해주세요.'
+    return page(request, 'ui/auth.html', stage='login', error=error, next=target)
+
+
+def signup(request):
+    stage = 'terms'
+    errors = {}
+    if request.method == 'POST':
+        if request.POST.get('stage') == 'terms':
+            if all(request.POST.get(x) for x in ('terms', 'privacy', 'age')):
+                request.session['signup_terms'] = True
+                request.session['signup_marketing'] = bool(request.POST.get('marketing'))
+                stage = 'information'
+            else:
+                errors = {'약관': ['필수 약관에 모두 동의해주세요.']}
+        elif request.session.get('signup_terms'):
+            stage = 'information'
+            values = request.POST.dict()
+            values['marketing_agree'] = bool(request.POST.get('marketing_agree'))
+            serializer = RegisterSerializer(data=values)
+            if request.POST.get('password') != request.POST.get('password_confirm'):
+                errors = {'비밀번호': ['비밀번호 확인이 일치하지 않습니다.']}
+            elif serializer.is_valid():
+                serializer.save()
+                request.session.pop('signup_terms', None)
+                request.session['signup_complete'] = True
+                return redirect('ui:register-complete')
+            else:
+                errors = serializer.errors
+    return page(request, 'ui/auth.html', stage=stage, errors=errors, values=request.POST)
+
+
+def signup_complete(request):
+    if not request.session.get('signup_complete'):
+        return redirect('ui:register')
+    return page(request, 'ui/auth.html', stage='complete')
+
+
+@require_POST
+def signout(request):
+    logout(request)
+    return redirect('ui:home')
+
+
+def notice_rows():
+    rows = Notice.objects.filter(is_published=True).order_by('-published_at')
+    if rows.exists():
+        return [dict(id=n.pk, title=n.title, content=n.content, category=n.get_notice_type_display(),
+            date=n.published_at.strftime('%Y.%m.%d') if n.published_at else '', views=n.view_count) for n in rows]
+    return [dict(n) for n in DEMO_NOTICES]
+
+
+def notices(request):
+    q = request.GET.get('q', '')
+    category = request.GET.get('category', '')
+    rows = [n for n in notice_rows() if q in n['title']+n['content'] and (not category or n['category'] == category)]
+    return page(request, 'ui/notices.html', notices=Paginator(rows, 10).get_page(request.GET.get('page')),
+        count=len(rows), q=q, active='notices', category=category)
+
+
+def notice_detail(request, notice_id):
+    row = next((n for n in notice_rows() if str(n['id']) == notice_id), None)
+    if row is None:
+        raise Http404
+    return page(request, 'ui/help.html', title=row['title'], text=row['content'], active='notices')
+
+
+def help_page(request, section):
+    titles = {'faq': '자주 묻는 질문', 'contact': '고객센터', 'booking': '예매 가이드', 'payment': '결제 가이드',
+              'refund': '취소 / 환불 안내', 'terms': '이용약관', 'privacy': '개인정보처리방침', 'password': '비밀번호 찾기'}
+    if section not in titles:
+        raise Http404
+    return page(request, 'ui/help.html', title=titles[section], section=section, active='notices')
+
+
+@login_required
+def mypage(request, section='profile'):
+    from reservations.models import Reservation
+    from tickets.models import Ticket
+    from coupons.models import Coupon
+    from events.models import DigitalCollectible
+    valid = {'profile','reservations','tickets','coupons','interests','membership','password','notifications'}
+    if section not in valid:
+        raise Http404
+    form = PasswordChangeForm(request.user, request.POST or None) if section == 'password' else None
+    if request.method == 'POST':
+        if section == 'password' and form.is_valid():
+            update_session_auth_hash(request, form.save())
+            messages.success(request, '비밀번호를 변경했습니다.')
+            return redirect('ui:mypage')
+        if section == 'notifications':
+            request.user.marketing_agree = bool(request.POST.get('marketing_agree'))
+            request.user.save(update_fields=['marketing_agree'])
+            messages.success(request, '알림 설정을 저장했습니다.')
+    return page(request, 'ui/mypage.html', section=section, form=form,
+        reservations=Reservation.objects.filter(member=request.user).select_related('schedule__performance'),
+        tickets=Ticket.objects.filter(reservation_seat__reservation__member=request.user),
+        coupons=Coupon.objects.filter(member=request.user),
+        collectibles=DigitalCollectible.objects.filter(member=request.user),
+        receipt=request.session.get('payment_receipt'), shows=catalog_rows()[0])
+
+
+@ensure_csrf_cookie
+def collected(request, page):
+    return render(request, f'collected/{page}.html', {'active': 'events' if page.startswith('event') else 'nft'})
+
+
+@ensure_csrf_cookie
+def operations(request, page):
+    # Page shell contains no private data; APIs enforce existing staff/admin permissions.
+    return render(request, f'operations/{page}.html', {'active': page})

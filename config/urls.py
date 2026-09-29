@@ -6,6 +6,9 @@ from django.contrib import admin
 from django.urls import include, path
 
 urlpatterns = [
+    path("", include("common.ui_urls")),
+    path("booking/", include("payments.ui_urls")),
+    path("api/", include("accounts.integration_urls")),
     # Django 기본 관리자 사이트. 명세서의 /api/admin/* (운영 관리 API)와 경로가
     # 겹치지 않도록 /admin-site/로 분리했다.
     path("admin-site/", admin.site.urls),

@@ -27,16 +27,16 @@
 <div class="lt-line"><span>할인금액</span><strong data-money="{{ receipt.discount }}">{{ receipt.discount }}원</strong></div>
 <div class="lt-complete-total"><strong>최종 결제금액</strong><b data-money="{{ receipt.total }}">{{ receipt.total }}원</b><button data-open-payment-dialog="lt-detail-dialog">결제 내역 보기 ›</button></div>
 </section></div>
-<div class="lt-complete-actions"><a class="lt-btn" href="/">⌂　홈으로 가기</a><a class="lt-btn" href="#reservation-details">☷　예매내역 보기</a><a class="lt-btn" href="{% url 'payment:booking' %}">▣　다른 공연 예매하기</a></div>
+<div class="lt-complete-actions"><a class="lt-btn" href="{% url 'ui:home' %}">⌂　홈으로 가기</a><a class="lt-btn" href="{% url 'ui:mypage-section' 'reservations' %}">☷　예매내역 보기</a><a class="lt-btn" href="{% url 'ui:performances' %}">▣　다른 공연 예매하기</a></div>
 </div>
 <aside class="lt-complete-aside">
 <section class="lt-panel lt-ticket-notice"><i>♧</i><h2>모바일 티켓 발급 안내</h2><p>실제 서비스에서는 마이페이지 &gt; 예매내역에서<br>모바일 티켓(QR코드)을 확인하실 수 있습니다.</p><button class="lt-btn gradient" data-open-payment-dialog="lt-ticket-dialog">모바일 티켓 확인하기　→</button></section>
 <section class="lt-panel lt-visit-notice"><h2>♧　꼭 확인해주세요!</h2><ul><li>공연 시작 1시간 전까지 입장해주세요.</li><li>실제 서비스의 입장 규정은 추후 확정됩니다.</li><li>예매한 좌석 이외의 좌석으로 이동할 수 없습니다.</li><li>취소·환불은 공연별 확정 규정을 확인해주세요.</li><li>공연장 내 음식물 반입이 제한될 수 있습니다.</li></ul><small>시안용 관람 안내입니다. 실제 규정은 추후 연결됩니다.</small><button data-open-payment-dialog="lt-refund-dialog">취소/환불 규정 보기</button></section>
-<section class="lt-panel lt-review-notice"><i>♡</i><h2>좋은 공연이 되셨나요?</h2><p>관람 후기를 남겨주세요.<br>다른 팬들에게 큰 도움이 됩니다!</p><button data-title="공연 후기" data-complete-info="공연 후기 기능은 다른 팀원의 마이페이지·공연 영역과 통합 후 연결됩니다.">후기 작성하기 →</button></section>
+<section class="lt-panel lt-review-notice"><i>♡</i><h2>좋은 공연이 되셨나요?</h2><p>관람 후기를 남겨주세요.<br>다른 팬들에게 큰 도움이 됩니다!</p><button data-title="공연 후기" data-complete-info="공연 후기 기능은 다른 팀원의 마이페이지·공연 영역과 백엔드 연결 예정됩니다.">후기 작성하기 →</button></section>
 </aside></div>
-<section class="lt-recommendations"><div class="lt-section-heading"><h2>이런 공연은 어떠세요?</h2><button data-title="추천 공연" data-complete-info="추천 공연은 첨부 시안의 임시 데이터입니다. 공연 목록·상세 기능 통합 후 연결됩니다.">전체보기 ›</button></div>
+<section class="lt-recommendations"><div class="lt-section-heading"><h2>이런 공연은 어떠세요?</h2><a href="{% url 'ui:performances' %}">전체보기 ›</a></div>
 <div class="lt-recommendation-grid">
-{% for show in recommendations %}<button class="lt-recommendation" data-title="{{ show.name }}" data-complete-info="{{ show.subtitle }} · {{ show.date }} · {{ show.venue }}. 추천 공연은 화면용 Mock Data이며 상세 페이지는 통합 후 연결됩니다."><img src="{% static show.image %}" alt="{{ show.name }} 공연 이미지"><strong>{{ show.name }}</strong><span>{{ show.subtitle }}</span><small>{{ show.date }}　|　{{ show.venue }}</small></button>{% endfor %}
+{% for show in recommendations %}<a class="lt-recommendation" href="{% url 'ui:performances' %}?q={{ show.name|urlencode }}"><img src="{% static show.image %}" alt="{{ show.name }} 공연 이미지"><strong>{{ show.name }}</strong><span>{{ show.subtitle }}</span><small>{{ show.date }}　|　{{ show.venue }}</small></a>{% endfor %}
 </div></section>
 </main></div>
 
