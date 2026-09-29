@@ -49,18 +49,23 @@ from .forms import MockPaymentForm
 from .mock_data import PERFORMANCE, DATES, PRICING, CARDS, RECOMMENDATIONS, SEATS
 from .mock_services import create_mock_receipt
 from .venue_data import VENUE
+from .booking_context import request_booking, resolve_booking
 def context():
     return {'performance': PERFORMANCE, 'dates': DATES, 'prices': PRICING, 'cards': CARDS, 'mock_config': {'seats': SEATS, 'prices': PRICING, 'fee': 2000, 'maxSeats': 4, 'dates': {d['id']: f"{d['id'][:4]}.{d['label']} {d['time']}" for d in DATES}}}
 
 def booking(request):
-    data = context()
-    data['venue'] = VENUE
-    data['venue_map_config'] = {'key': settings.KAKAO_MAP_JS_KEY, 'venue': VENUE}
+    data = request_booking(request)
+    venue = dict(VENUE)
+    if data['performance']['id'] != 'demo-iu':
+        venue = {k: '' for k in VENUE}
+        venue.update(name=data['performance']['venue'], address=data['performance']['venue'], description='해당 공연장 상세 정보는 준비 중입니다.', latitude=None, longitude=None, subway=[], buses=[], match_names=[], search_query=data['performance']['venue'])
+    data['venue'] = venue
+    data['venue_map_config'] = {'key': settings.KAKAO_MAP_JS_KEY if data['performance']['id'] == 'demo-iu' else '', 'venue': venue}
     return render(request, 'payment/payment.html', data)
 
 @never_cache
 def checkout(request):
-    data = context()
+    data = request_booking(request)
     # Reuse the pending attempt for retry/double-click handling. A new checkout
     # after completion starts a new demo attempt.
     if not request.session.get('payment_attempt') or request.session.get('payment_receipt'):
@@ -72,11 +77,13 @@ def checkout(request):
 @require_POST
 @never_cache
 def process_mock_payment(request):
-    form = MockPaymentForm(request.POST)
+    booking_data = request_booking(request)
+    form = MockPaymentForm(request.POST, booking_context=booking_data)
     if not form.is_valid():
         request.session['payment_error'] = ' '.join(str(error) for errors in form.errors.values() for error in errors)
         return redirect('payment:checkout')
     data = form.cleaned_data
+    data["_booking"] = booking_data
     if data['attempt'] != request.session.get('payment_attempt'):
         request.session['payment_error'] = '결제 화면을 새로 열고 다시 시도해주세요.'
         return redirect('payment:checkout')
@@ -89,16 +96,25 @@ def process_mock_payment(request):
     else:
         receipt = create_mock_receipt(data)
         receipt.update(attempt=data['attempt'], fingerprint=fingerprint)
+        if request.user.is_authenticated:
+            receipt['name'] = request.user.get_full_name() or request.user.username
+            receipt['phone'] = request.user.phone_number or ''
+        receipt['member_id'] = request.user.pk if request.user.is_authenticated else None
         request.session['payment_receipt'] = receipt
+        history = request.session.get('payment_history', [])
+        history.append(receipt)
+        request.session['payment_history'] = history[-30:]
     return redirect('payment:complete')
 
 @require_GET
 @never_cache
 def payment_complete(request):
     receipt = request.session.get('payment_receipt')
+    if request.GET.get('receipt'):
+        receipt = next((r for r in request.session.get('payment_history',[]) if r['code']==request.GET['receipt'] and r.get('member_id')==request.user.pk), None)
     if not receipt:
         return redirect('payment:checkout')
-    data = context()
+    data = resolve_booking(receipt.get('performance_id', 'demo-iu'))
     data['receipt'] = receipt
     data['recommendations'] = RECOMMENDATIONS
     return render(request, 'payment/payment_complete.html', data)

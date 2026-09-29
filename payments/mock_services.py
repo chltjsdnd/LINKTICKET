@@ -11,14 +11,18 @@ def generate_reservation_code():
     return f"RSV-{timezone.localdate():%Y%m%d}-{uuid4().hex[:12].upper()}"
 
 def create_mock_receipt(data):
-    schedule = next(item for item in DATES if item['id'] == data['date'])
+    selected = data.get('_booking')
+    dates = selected['dates'] if selected else DATES
+    performance = selected['performance'] if selected else PERFORMANCE
+    prices = selected['prices'] if selected else PRICING
+    schedule = next(item for item in dates if item['id'] == data['date'])
     quantity = len(data['seats'])
-    subtotal = PRICING[data['grade']] * quantity
+    subtotal = prices[data['grade']] * quantity
     discount = subtotal // 5 if data['discount'] == 'youth' else min(subtotal, 10000) if data['discount'] == 'coupon' else 0
     fee = quantity * 2000
     return {
-        'code': generate_reservation_code(), 'title': PERFORMANCE['title'],
-        'venue': PERFORMANCE['venue'], 'schedule': f"{schedule['id'][:4]}.{schedule['label']} {schedule['time']}",
+        'code': generate_reservation_code(), 'title': performance['title'], 'performance_id': performance.get('id', 'demo-iu'), 'schedule_id':schedule.get('schedule_id'), 'image':performance.get('image','payment/images/poster.webp'),
+        'venue': performance['venue'], 'schedule': f"{schedule.get('day', schedule['id'])} {schedule['time']}",
         'seats': [f"1층 D구역 {s.split('-')[0]}열 {s.split('-')[1]}번" for s in data['seats']],
         'grade': data['grade'], 'quantity': quantity, 'subtotal': subtotal,
         'discount': discount, 'fee': fee, 'total': subtotal - discount + fee,

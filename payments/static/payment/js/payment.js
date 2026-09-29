@@ -2,7 +2,7 @@
   'use strict';
   const config = JSON.parse(document.getElementById('payment-config').textContent);
   const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
-  const storageKey = 'linkticket.payment.demo.v2';
+  const storageKey = 'linkticket.payment.demo.v3.' + config.performanceId;
   const defaultState = () => ({date:Object.keys(config.dates)[0], grade:'VIP', seats:[], discount:'none'});
   const dates = config.dates;
   const seatData = config.seats;
@@ -13,6 +13,7 @@
       state = {...saved, seats:[...new Set(saved.seats)].filter(id => {if(typeof id !== 'string' || !/^\d{1,2}-\d{1,2}$/.test(id)) return false; return isAvailable(id,saved.grade);}).slice(0,config.maxSeats)};
     }
   } catch (_) { /* Private browsing or stale demo data: use defaults. */ }
+  if(config.initialSchedule && state.date !== config.initialSchedule){state.date=config.initialSchedule;state.seats=[];}
   const money = n => n.toLocaleString('ko-KR')+'원';
   let toastTimer;
   function toast(text) {const el=$('.lt-toast');el.textContent=text;el.classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('visible'),3500);}

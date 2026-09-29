@@ -17,6 +17,11 @@ class MockPaymentForm(forms.Form):
     terms_provider = forms.BooleanField(required=True)
     attempt = forms.CharField(max_length=64)
 
+    def __init__(self, *args, booking_context=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if booking_context:
+            self.fields['date'].choices = [(d['id'], d['day']) for d in booking_context['dates']]
+
     def clean_seats(self):
         seats = self.cleaned_data['seats']
         if not isinstance(seats, list) or not 1 <= len(seats) <= 4:

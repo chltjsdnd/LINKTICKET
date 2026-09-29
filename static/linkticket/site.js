@@ -1,4 +1,5 @@
 (() => {
+  document.querySelector('[data-booking-link]')?.addEventListener('click',function(){const url=new URL(this.href);url.searchParams.set('schedule',document.querySelector('[data-booking-schedule]').value);this.href=url.href;});
   const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
   function info(text) { const dialog=$('#site-dialog');dialog.querySelector('p').textContent=text;dialog.showModal(); }
   function toast(text) { const el=$('.site-toast');el.textContent=text;el.classList.add('visible');clearTimeout(el.timer);el.timer=setTimeout(()=>el.classList.remove('visible'),3500); }

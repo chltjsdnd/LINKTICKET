@@ -74,7 +74,12 @@ def detail(request, show_id):
         show = dict(id=str(p.pk), title=p.performance_name, category=p.get_genre_display(), venue=p.venue_name,
             description=p.description, price=p.base_price, image='', demo=False)
         schedules = p.schedules.order_by('performance_date')
-    return page(request, 'ui/detail.html', show=show, schedules=schedules, active='performances')
+    from payments.booking_context import resolve_booking
+    try:
+        booking_dates = resolve_booking(show_id)['dates']
+    except Http404:
+        booking_dates = []
+    return page(request, 'ui/detail.html', show=show, schedules=schedules, booking_dates=booking_dates, active='performances')
 
 
 @ensure_csrf_cookie
@@ -133,11 +138,9 @@ def signout(request):
 
 
 def notice_rows():
-    rows = Notice.objects.filter(is_published=True).order_by('-published_at')
-    if rows.exists():
-        return [dict(id=n.pk, title=n.title, content=n.content, category=n.get_notice_type_display(),
-            date=n.published_at.strftime('%Y.%m.%d') if n.published_at else '', views=n.view_count) for n in rows]
-    return [dict(n) for n in DEMO_NOTICES]
+    rows = Notice.objects.filter(is_published=True).select_related('author').order_by('-published_at','-pk')
+    return [dict(id=n.pk, title=n.title, content=n.content, category=n.get_notice_type_display(),
+        author=n.author.get_full_name() or 'LINKTICKET 운영팀', date=(n.published_at or n.created_at).strftime('%Y.%m.%d'), views=n.view_count) for n in rows]
 
 
 def notices(request):
@@ -149,10 +152,13 @@ def notices(request):
 
 
 def notice_detail(request, notice_id):
-    row = next((n for n in notice_rows() if str(n['id']) == notice_id), None)
-    if row is None:
+    if not str(notice_id).isdigit():
         raise Http404
-    return page(request, 'ui/help.html', title=row['title'], text=row['content'], active='notices')
+    row = get_object_or_404(Notice.objects.select_related('author'),pk=notice_id,is_published=True)
+    from django.db.models import F
+    Notice.objects.filter(pk=row.pk).update(view_count=F('view_count')+1)
+    row.refresh_from_db()
+    return page(request, 'ui/notice_detail.html', notice=row, active='notices')
 
 
 def help_page(request, section):
@@ -169,7 +175,9 @@ def mypage(request, section='profile'):
     from tickets.models import Ticket
     from coupons.models import Coupon
     from events.models import DigitalCollectible
-    valid = {'profile','reservations','tickets','coupons','interests','membership','password','notifications'}
+    valid = {'profile','reservations','tickets','coupons','interests','nft','password','notifications'}
+    if section == 'membership':
+        return redirect('ui:mypage')
     if section not in valid:
         raise Http404
     form = PasswordChangeForm(request.user, request.POST or None) if section == 'password' else None
@@ -182,11 +190,19 @@ def mypage(request, section='profile'):
             request.user.marketing_agree = bool(request.POST.get('marketing_agree'))
             request.user.save(update_fields=['marketing_agree'])
             messages.success(request, '알림 설정을 저장했습니다.')
+    from events.ui_views import present
+    collectibles = list(DigitalCollectible.objects.filter(member=request.user).select_related('performance','source_reservation'))
+    for item in collectibles: present(item, request.user)
+    reservation_rows = list(Reservation.objects.filter(member=request.user).select_related('schedule__performance').prefetch_related('reservation_seats__ticket'))
+    for row in reservation_rows:
+        row.linked_collectibles = [item for item in collectibles if item.source_reservation_id == row.pk]
+        row.owned_tickets = Ticket.objects.filter(reservation_seat__reservation=row)
     return page(request, 'ui/mypage.html', section=section, form=form,
-        reservations=Reservation.objects.filter(member=request.user).select_related('schedule__performance'),
+        history=[r for r in request.session.get('payment_history',[]) if r.get('member_id') == request.user.pk],
+        reservations=reservation_rows,
         tickets=Ticket.objects.filter(reservation_seat__reservation__member=request.user),
         coupons=Coupon.objects.filter(member=request.user),
-        collectibles=DigitalCollectible.objects.filter(member=request.user),
+        collectibles=collectibles,
         receipt=request.session.get('payment_receipt'), shows=catalog_rows()[0])
 
 

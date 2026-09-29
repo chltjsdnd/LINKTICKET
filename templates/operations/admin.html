@@ -15,7 +15,7 @@
     <button class="secondary" id="logout-btn">로그아웃</button>
   </div>
 
-  <nav class="tabs">
+  <nav class="tabs"><a class="button" href="{% url 'ui:nft-manage' %}">NFT 관리</a><a class="button" href="{% url 'ui:staff' %}#notices">공지사항 관리</a>
     <button class="tab-button active" data-tab="dashboard">대시보드</button>
     <button class="tab-button" data-tab="staff">직원 관리</button>
     <button class="tab-button" data-tab="members">회원 관리</button>

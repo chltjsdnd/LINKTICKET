@@ -52,16 +52,16 @@
 <h1>{{ performance.title }}</h1>
 <p class="subtitle">{{ performance.subtitle }}</p>
 <ul>
-<li>▣　{{ dates.0.id|slice:':4' }}.{{ dates.0.label }} ~ {{ dates.2.id|slice:':4' }}.{{ dates.2.label }}</li>
+<li>▣　{{ dates.0.day }}부터</li>
 <li>♧　{{ performance.venue }} <button class="lt-pill" data-map>지도보기</button>
 </li>
 <li>◷　{{ performance.duration }}</li>
 <li>♧　{{ performance.age }}</li>
 </ul>
 <div class="lt-tags">
-<span>#아이유</span>
-<span>#더위닝</span>
-<span>#서울콘서트</span>
+<span>#{{ performance.artist }}</span>
+
+
 <span>#KPOP</span>
 </div>
 </div>
@@ -127,7 +127,7 @@
 </section>
 <section class="lt-panel lt-options">
 <h2>관람일/회차 선택</h2>
-<div class="lt-dates">{% for date in dates %}<button data-date="{{ date.id }}" data-label="{{ date.label }} {{ date.time }}" class="{% if forloop.first %}active{% endif %}">{{ date.label }}<br>{{ date.time }}</button>{% endfor %}</div>
+<div class="booking-calendar" data-calendar></div><div class="lt-dates">{% for date in dates %}<button data-date="{{ date.id }}" data-label="{{ date.label }} {{ date.time }}" class="{% if forloop.first %}active{% endif %}">{{ date.label }}<br>{{ date.time }}</button>{% endfor %}</div>
 <h2>좌석 등급 선택</h2>
 <div class="lt-grades">{% for grade,price in prices.items %}<button data-grade="{{ grade }}">
 <i class="grade-{{ grade }}">
@@ -178,7 +178,7 @@
 <b data-total>
 </b>
 </div>
-<a href="{% url 'payment:checkout' %}" class="lt-btn primary" data-next>다음 단계　 →</a>
+<a href="{% url 'payment:checkout' %}?performance={{ performance.id }}" class="lt-btn primary" data-next>다음 단계　 →</a>
 <div class="lt-actions">
 <button data-like>♡ 찜하기</button>
 <button data-share>♧ 공유하기</button>

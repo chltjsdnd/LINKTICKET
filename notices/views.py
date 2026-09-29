@@ -1,4 +1,5 @@
 from django.utils import timezone
+from django.shortcuts import get_object_or_404
 from rest_framework import generics
 from rest_framework.views import APIView
 
@@ -46,6 +47,20 @@ class StaffNoticeDeleteView(APIView):
     """DELETE /api/staff/notices/{id}/ — 직원 페이지 '공지 삭제'"""
 
     permission_classes = [IsStaffOrAdmin]
+
+    def get(self, request, notice_id):
+        notice = get_object_or_404(Notice, pk=notice_id)
+        return success_response(NoticeSerializer(notice).data)
+
+    def patch(self, request, notice_id):
+        notice = get_object_or_404(Notice, pk=notice_id)
+        serializer = NoticeSerializer(notice, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        extra = {}
+        if serializer.validated_data.get('is_published') and not notice.published_at:
+            extra['published_at'] = timezone.now()
+        serializer.save(**extra)
+        return success_response(serializer.data)
 
     def delete(self, request, notice_id):
         Notice.objects.filter(pk=notice_id).delete()

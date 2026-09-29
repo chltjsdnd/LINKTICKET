@@ -7,7 +7,7 @@
 <div class="lt-venue-layout">
 <aside class="lt-venue-info">
 <header><span class="lt-location-icon">●</span><div><h2 id="lt-venue-title">공연장 안내</h2><p>공연장의 위치와 교통 정보를 확인하세요.</p></div></header>
-<img class="lt-venue-photo" src="{% static venue.image %}" alt="{{ venue.name }} 공연장 시안 이미지">
+{% if venue.image %}<img class="lt-venue-photo" src="{% static venue.image %}" alt="{{ venue.name }} 공연장 시안 이미지">{% endif %}
 <h3>{{ venue.name }} ({{ venue.subtitle }})</h3><p>{{ venue.description }}</p>
 <dl><dt>♧　주소</dt><dd>{{ venue.address }}<small>{{ venue.address_note }}</small></dd><dt>▣　공연장명</dt><dd>{{ venue.name }} ({{ venue.subtitle }})</dd><dt>☎　대표전화</dt><dd>{{ venue.phone }}</dd><dt>♧　수용 인원</dt><dd>{{ venue.capacity }}</dd></dl>
 <a class="lt-btn lt-kakao-link" href="https://map.kakao.com/link/search/{{ venue.search_query|urlencode }}" target="_blank" rel="noopener noreferrer">▧　카카오맵에서 보기 ↗</a>

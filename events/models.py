@@ -79,3 +79,13 @@ class DigitalCollectible(models.Model):
 
     class Meta:
         db_table = "digital_collectible"
+
+
+class CollectibleFavorite(models.Model):
+    member = models.ForeignKey(Member, on_delete=models.CASCADE, related_name='nft_favorites')
+    collectible = models.ForeignKey(DigitalCollectible, on_delete=models.CASCADE, related_name='favorites')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'collectible_favorite'
+        constraints = [models.UniqueConstraint(fields=['member', 'collectible'], name='uniq_member_collectible_favorite')]

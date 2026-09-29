@@ -1,7 +1,7 @@
 {% load static %}<!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}LINKTICKET · 특별한 순간, 언제나 당신과{% endblock %}</title>
-{% block extra_css %}{% endblock %}<link rel="stylesheet" href="{% static 'linkticket/site.css' %}"><link rel="stylesheet" href="{% static 'linkticket/refinements.css' %}">
+{% block extra_css %}{% endblock %}<link rel="stylesheet" href="{% static 'linkticket/site.css' %}"><link rel="stylesheet" href="{% static 'linkticket/refinements.css' %}"><link rel="stylesheet" href="{% static 'linkticket/final-ui.css' %}">
 <script defer src="{% static 'linkticket/site.js' %}"></script>{% block extra_js %}{% endblock %}</head>
 <body class="{% block body_class %}{% endblock %}" data-page="{% block page %}{% endblock %}">
 <a class="skip-link" href="#page-content">본문 바로가기</a>{% include 'includes/header.html' %}

@@ -14,7 +14,7 @@ class IntegrationTests(TestCase):
 
     def test_public_pages_and_shared_shell(self):
         routes=['/','/login/','/register/','/performances/','/performance/demo-iu/','/booking/',
-            '/booking/checkout/','/notices/','/notices/demo-1/','/events/','/events/detail/?id=1','/nft/',
+            '/booking/checkout/','/notices/','/events/','/events/detail/?id=1','/nft/',
             '/nft/guide/','/nft/payment/?id=1','/nft/complete/?id=1','/dashboard/','/staff/',
             '/help/faq/','/help/terms/','/help/privacy/','/api/login/','/api/register/']
         for route in routes:
@@ -47,7 +47,7 @@ class IntegrationTests(TestCase):
     def test_member_pages(self):
         self.assertEqual(self.client.get('/mypage/').status_code,302)
         self.client.force_login(self.member)
-        for section in ['profile','reservations','tickets','coupons','interests','membership','password','notifications']:
+        for section in ['profile','reservations','tickets','coupons','interests','nft','password','notifications']:
             self.assertEqual(self.client.get('/mypage/'+section+'/').status_code,200)
 
     def test_staff_admin_boundaries_and_adapters(self):

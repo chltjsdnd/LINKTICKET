@@ -1,8 +1,13 @@
 from django.urls import path
 from . import ui_views as v
 
+from events import ui_views as ev
+
 app_name = 'ui'
 urlpatterns = [
+    path('nft/<int:collectible_id>/', ev.nft_detail, name='nft-detail'),
+    path('nft/<int:collectible_id>/favorite/', ev.nft_favorite, name='nft-favorite'),
+    path('staff/nft/', ev.nft_manage, name='nft-manage'),
     path('', v.home, name='home'),
     path('performances/', v.performances, name='performances'),
     path('performance/<str:show_id>/', v.detail, name='detail'),
@@ -16,9 +21,9 @@ urlpatterns = [
     path('notices/', v.notices, name='notices'),
     path('notices/<str:notice_id>/', v.notice_detail, name='notice-detail'),
     path('help/<str:section>/', v.help_page, name='help'),
-    path('events/', v.collected, {'page': 'event_list'}, name='events'),
-    path('events/detail/', v.collected, {'page': 'event_detail'}, name='event-detail'),
-    path('nft/', v.collected, {'page': 'nft_list'}, name='nft'),
+    path('events/', ev.event_list, name='events'),
+    path('events/detail/', ev.event_detail, name='event-detail'),
+    path('nft/', ev.nft_list, name='nft'),
     path('nft/guide/', v.collected, {'page': 'nft_guide'}, name='nft-guide'),
     path('nft/payment/', v.collected, {'page': 'nft_payment'}, name='nft-payment'),
     path('nft/complete/', v.collected, {'page': 'nft_payment_complete'}, name='nft-complete'),

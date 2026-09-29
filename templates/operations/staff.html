@@ -15,7 +15,7 @@
     <button class="secondary" id="logout-btn">로그아웃</button>
   </div>
 
-  <nav class="tabs">
+  <nav class="tabs"><a class="button" href="{% url 'ui:nft-manage' %}">NFT 등록 / 관리</a>
     <button class="tab-button active" data-tab="performances">공연 관리</button>
     <button class="tab-button" data-tab="notices">공지사항 관리</button>
     <button class="tab-button" data-tab="verify">검표(QR)</button>
@@ -24,7 +24,7 @@
   <!-- 공연 관리 -->
   <section class="panel active" id="panel-performances">
     <div class="card">
-      <h2>새 공연 올리기</h2>
+      <p class="eyebrow">01 · 기본 정보 / 공연 정보</p><h2>새 공연 올리기</h2>
       <form class="inline-form" id="performance-form">
         <div class="field">
           <label for="p-name">공연명</label>
@@ -70,7 +70,7 @@
     </div>
 
     <div class="card">
-      <h2>회차 등록</h2>
+      <p class="eyebrow">02 · 일정 / 회차</p><h2>회차 등록</h2>
       <form class="inline-form" id="schedule-form">
         <div class="field">
           <label for="s-performance">공연</label>
@@ -103,7 +103,7 @@
     </div>
 
     <div class="card">
-      <h2>좌석 일괄 등록</h2>
+      <p class="eyebrow">03 · 좌석 / 가격</p><h2>좌석 일괄 등록</h2>
       <form class="inline-form" id="seat-form">
         <div class="field">
           <label for="seat-schedule">회차 ID</label>
@@ -129,7 +129,7 @@
     </div>
 
     <div class="card">
-      <h2>공연 목록</h2>
+      <p class="eyebrow">04 · 확인 / 공개</p><h2>공연 목록</h2>
       <div id="performance-list" class="empty-state">불러오는 중...</div>
     </div>
   </section>
@@ -161,7 +161,7 @@
           <textarea id="n-content" name="content" required></textarea>
         </div>
         <div>
-          <button type="submit">공지 등록</button>
+          <button type="submit">공지 등록</button><button type="button" id="notice-edit-cancel" class="secondary">새 공지 / 수정 취소</button>
         </div>
       </form>
     </div>

@@ -112,7 +112,7 @@
 </div>
 </div>
 <form id="lt-mock-payment" method="post" action="{% url 'payment:mock_pay' %}">
-{% csrf_token %}
+{% csrf_token %}<input type="hidden" name="performance_id" value="{{ performance.id }}">
 <input type="hidden" name="attempt" value="{{ payment_attempt }}">
 <label class="lt-demo-approval">Mock 결제 확인 <small>실제 카드정보 대신 <b>DEMO</b>를 입력해주세요.</small>
 <input name="approval_code" maxlength="20" placeholder="DEMO" autocomplete="off" required>
@@ -121,7 +121,7 @@
 <p class="lt-form-error" role="alert">{{ payment_error }}
 </p>
 <div class="lt-pay-actions">
-<a class="lt-btn" href="{% url 'payment:booking' %}">←　이전 단계로</a>
+<a class="lt-btn" href="{% url 'payment:booking' %}?performance={{ performance.id }}">←　이전 단계로</a>
 <button type="submit" form="lt-mock-payment" class="lt-btn gradient" data-pay>결제하기　 →</button>
 </div>
 <p class="lt-secure">▣ UI 데모 · 카드 정보는 가상 값이며 브라우저에서만 검증하며 서버로 전송하거나 저장하지 않습니다.</p>

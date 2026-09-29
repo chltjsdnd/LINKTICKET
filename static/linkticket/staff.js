@@ -5,6 +5,7 @@
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => Array.from(document.querySelectorAll(sel));
 const toast = $("#toast");
+let editingNoticeId = null;
 
 let currentUser = null; // {member_id, login_id, name, role, ...} — 로그인 성공 시 세팅
 
@@ -146,7 +147,7 @@ async function loadPerformances() {
                 <td>${p.performance_id}</td>
                 <td>${escapeHtml(p.performance_name)}</td>
                 <td>${escapeHtml(p.genre)}</td>
-                <td>${escapeHtml(p.performance_status)}</td>
+                <td><span class="status-badge">${escapeHtml(p.performance_status)}</span></td>
                 <td>${escapeHtml(p.venue_name)}</td><td><button type="button" data-publish="${p.performance_id}" data-status="${p.performance_status === "PUBLISHED" ? "DRAFT" : "PUBLISHED"}">${p.performance_status === "PUBLISHED" ? "공개 해제" : "공개"}</button></td>
               </tr>`
             )
@@ -173,7 +174,10 @@ $("#notice-form").addEventListener("submit", async (ev) => {
     is_published: form.is_published.checked,
   };
   try {
-    await api.post("/staff/notices/", body);
+    if(editingNoticeId) await api.patch(`/staff/notices/${editingNoticeId}/`, body);
+    else await api.post("/staff/notices/", body);
+    editingNoticeId=null;
+    $("#notice-form button[type=submit]").textContent="공지 등록";
     showMessage(toast, "공지가 등록되었습니다.", "success");
     form.reset();
     $("#n-published").checked = true;
@@ -201,14 +205,20 @@ async function loadNotices() {
                 <td>${n.notice_id}</td>
                 <td>${escapeHtml(n.notice_type)}</td>
                 <td>${escapeHtml(n.title)}</td>
-                <td>${n.is_published ? "공개" : "비공개"}</td>
+                <td><span class="status-badge">${n.is_published ? "공개" : "비공개"}</span></td>
                 <td>${formatNumber(n.view_count)}</td>
-                <td><button class="danger" data-delete-notice="${n.notice_id}">삭제</button></td>
+                <td><button type="button" data-edit-notice="${n.notice_id}">상세 / 수정</button><button class="danger" data-delete-notice="${n.notice_id}">삭제</button></td>
               </tr>`
             )
             .join("")}
         </tbody>
       </table>`;
+    $$("[data-edit-notice]").forEach(button=>button.addEventListener('click',async()=>{
+      try{const n=await api.get(`/staff/notices/${button.dataset.editNotice}/`);editingNoticeId=n.notice_id;
+      $('#n-type').value=n.notice_type;$('#n-title').value=n.title;$('#n-content').value=n.content;$('#n-published').checked=n.is_published;
+      $('#notice-form button[type=submit]').textContent='수정 저장';$('#notice-form').scrollIntoView({behavior:'smooth',block:'start'});
+      }catch(e){showMessage(toast,e.message,'error');}
+    }));
     $$("[data-delete-notice]").forEach((btn) => {
       btn.addEventListener("click", () => deleteNotice(btn.dataset.deleteNotice));
     });
@@ -253,3 +263,5 @@ function escapeHtml(str) {
 api.get('/auth/me/').then(user => { currentUser = user; onLoginSuccess(); }).catch(() => {});
 
 const requestedTab=location.hash.slice(1);if(["performances","notices","verify"].includes(requestedTab))document.querySelector(`[data-tab="${requestedTab}"]`).click();
+
+$('#notice-edit-cancel')?.addEventListener('click',()=>{editingNoticeId=null;$('#notice-form').reset();$('#notice-form button[type=submit]').textContent='공지 등록';});

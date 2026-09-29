@@ -11,3 +11,5 @@ PyMySQL>=1.1
 
 # 운영(Ansible 배포, WAS Zone) 전환 시에는 mysqlclient로 교체 검토 — PyMySQL보다 빠르다.
 # mysqlclient>=2.2
+
+Pillow>=10.4,<13  # Validate locally uploaded NFT images
