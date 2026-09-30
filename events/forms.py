@@ -8,6 +8,7 @@ from tickets.models import Ticket
 from .models import DigitalCollectible
 
 class CollectibleRegistrationForm(forms.ModelForm):
+    metadata_url = forms.URLField(label="메타데이터 URL (선택)",required=False,max_length=255)
     image = forms.ImageField(label='NFT 이미지', required=False, help_text='PNG, JPEG, WebP / 최대 5MB')
     ticket = forms.ModelChoiceField(label='연결 티켓 (선택)', queryset=Ticket.objects.select_related('reservation_seat__reservation'), required=False)
     class Meta:
@@ -41,6 +42,7 @@ class CollectibleRegistrationForm(forms.ModelForm):
         return data
     def save(self, commit=True):
         instance = super().save(commit=False)
+        instance.source_ticket = self.cleaned_data.get('ticket')
         instance.collectible_code = 'NFT-' + uuid4().hex.upper()
         image = self.cleaned_data.get('image')
         if image:

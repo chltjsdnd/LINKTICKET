@@ -22,10 +22,10 @@ async function apiRequest(method, path, body) {
     method,
     credentials: "include", // Django 세션 쿠키 동반
     headers: {
-      "Content-Type": "application/json",
+      ...(body instanceof FormData ? {} : {"Content-Type": "application/json"}),
       "X-CSRFToken": getCsrfToken(),
     },
-    body: body !== undefined ? JSON.stringify(body) : undefined,
+    body: body !== undefined ? (body instanceof FormData ? body : JSON.stringify(body)) : undefined,
   });
 
   let payload = null;

@@ -13,10 +13,11 @@ def visible_collectibles(user):
     query = Q(collectible_status='ISSUED')
     if user.is_authenticated:
         query |= Q(member=user)
-    return DigitalCollectible.objects.filter(query).select_related('performance','member','source_reservation__schedule__performance')
+    return DigitalCollectible.objects.filter(query).select_related('performance','member','source_reservation__schedule__performance','source_ticket')
 
 def present(item, user):
     item.preview_url = default_storage.url(item.image_path) if item.image_path and not item.image_path.startswith(('http:', 'https:', '/')) else ''
+    item.metadata_link = item.metadata_url if item.metadata_url.startswith(('https://','http://')) else ''
     item.is_favorite = user.is_authenticated and item.favorites.filter(member=user).exists()
     return item
 
@@ -35,7 +36,8 @@ def nft_list(request):
 
 def nft_detail(request, collectible_id):
     item = present(get_object_or_404(visible_collectibles(request.user),pk=collectible_id),request.user)
-    return render(request,'ui/nft_detail.html',{'item':item,'active':'nft'})
+    related_tickets = item.source_reservation.reservation_seats.select_related('ticket') if item.member_id == request.user.pk and item.source_reservation_id else []
+    return render(request,'ui/nft_detail.html',{'item':item,'related_tickets':related_tickets,'active':'nft'})
 
 @login_required
 @require_POST
@@ -57,7 +59,7 @@ def nft_manage(request):
         item = form.save()
         messages.success(request,'NFT를 등록했습니다. 발급 상태에 따라 사용자 화면에 표시됩니다.')
         return redirect('ui:nft-detail',collectible_id=item.pk) if item.collectible_status=='ISSUED' else redirect('ui:nft-manage')
-    return render(request,'operations/nft_form.html',{'form':form,'items':DigitalCollectible.objects.select_related('member','performance').order_by('-issued_at')[:30]})
+    return render(request,'operations/nft_form.html',{'form':form,'items':Paginator(DigitalCollectible.objects.select_related('member','performance').order_by('-issued_at'),10).get_page(request.GET.get('page'))})
 
 DEMO_EVENTS = [
     dict(id='demo-1',title='EARLY BIRD 할인 이벤트',category='예매 이벤트',content='예시 공연의 사전 예매 할인 안내입니다. 대상 공연과 할인 조건을 확인하세요.',image='payment/images/booking-banner.webp'),
@@ -70,14 +72,14 @@ DEMO_EVENTS = [
 def event_rows():
     rows = list(Event.objects.select_related('performance').order_by('-event_start'))
     if rows:
-        return [dict(id=str(e.pk), title=e.event_name, category=e.event_type, start=e.event_start, end=e.event_end, status=e.get_event_status_display(), content=e.performance.description or '상세 안내가 아직 등록되지 않았습니다.', performance=e.performance, image='',demo=False) for e in rows]
+        return [dict(id=str(e.pk), title=e.event_name, category=e.event_type, start=e.event_start, end=e.event_end, status=e.get_event_status_display(), content=e.content or '상세 안내가 아직 등록되지 않았습니다.', performance=e.performance, image=e.image.url if e.image else '',demo=False) for e in rows]
     return [dict(e,start='운영 일정 미정',end='',status='미리보기',demo=True) for e in DEMO_EVENTS]
 
 def event_list(request):
     rows = event_rows()
     category=request.GET.get('category','')
     if category: rows=[e for e in rows if e['category']==category]
-    return render(request,'ui/events.html',{'events':rows,'categories':sorted({e['category'] for e in event_rows()}),'active':'events'})
+    return render(request,'ui/events.html',{'events':Paginator(rows,6).get_page(request.GET.get('page')),'categories':sorted({e['category'] for e in event_rows()}),'active':'events'})
 
 def event_detail(request):
     event_id = request.GET.get('id','demo-1')

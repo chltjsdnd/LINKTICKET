@@ -1,4 +1,4 @@
-"""Resolve the selected performance while preserving the existing mock seat map."""
+"""Resolve database schedules/seats, retaining the original demo performance map."""
 from datetime import date, timedelta
 from django.http import Http404
 from catalog.models import Performance
@@ -25,13 +25,22 @@ def resolve_booking(show_id='demo-iu'):
         dates = [dict(id=str(s.pk), day=str(s.performance_date), label=s.performance_date.strftime('%m.%d'), time=s.start_time.strftime('%H:%M'), schedule_id=s.pk) for s in p.schedules.exclude(sale_status__in=['CANCELLED','CLOSED','SOLD_OUT']).order_by('performance_date','start_time')]
         if not dates:
             raise Http404('선택 가능한 공연 회차가 없습니다.')
-        performance = dict(title=p.performance_name, subtitle=p.description, venue=p.venue_name, duration='공연 안내 참고', age='공연 안내 참고', image='', artist=p.performance_name)
+        performance = dict(title=p.performance_name, subtitle=p.description, venue=p.venue_name, duration='공연 안내 참고', age='공연 안내 참고', image=p.image.url if p.image else '', artist=p.performance_name)
         prices = {g:max(0,round(p.base_price*ratio/1000)*1000) for g,ratio in [('VIP',1),('R',.86),('S',.72),('A',.64)]}
     for d in dates:
         d.setdefault('day', d['id'])
     performance['id'] = show_id
-    return {'performance':performance, 'dates':dates, 'prices':prices, 'cards':CARDS,
-        'mock_config':{'performanceId':show_id, 'seats':SEATS, 'prices':prices, 'fee':2000, 'maxSeats':4,
+    from .venue_context import venue_for
+    performance['venue_data'] = venue_for(show_id)
+    schedule_seats = {}
+    if not show_id.startswith('demo-'):
+        for d in dates:
+            rows = list(p.schedules.get(pk=d['schedule_id']).seats.order_by('pk'))
+            schedule_seats[d['id']] = {str(s.pk): {'grade':s.seat_grade, 'price':s.seat_price, 'label':s.seat_number, 'status':{'AVAILABLE':'available','RESERVED':'reserved','BLOCKED':'unavailable'}[s.seat_status]} for s in rows}
+        registered_prices = {s['grade']:s['price'] for seats in schedule_seats.values() for s in seats.values()}
+        prices = registered_prices or prices
+    return {'schedule_seats':schedule_seats, 'performance':performance, 'dates':dates, 'prices':prices, 'cards':CARDS,
+        'mock_config':{'performanceId':show_id, 'scheduleSeats':schedule_seats, 'seats':SEATS, 'prices':prices, 'fee':2000, 'maxSeats':4,
             'dates':{d['id']:f"{d['day']} {d['time']}" for d in dates}, 'calendar':dates}}
 
 def request_booking(request):

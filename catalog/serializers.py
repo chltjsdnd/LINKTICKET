@@ -10,6 +10,17 @@ class PerformanceListSerializer(serializers.ModelSerializer):
 
 
 class PerformanceDetailSerializer(serializers.ModelSerializer):
+    def validate(self, data):
+        latitude=data.get('latitude', getattr(self.instance,'latitude',None))
+        longitude=data.get('longitude', getattr(self.instance,'longitude',None))
+        if (latitude is None) != (longitude is None):
+            raise serializers.ValidationError('위도와 경도를 함께 입력해주세요.')
+        if latitude is not None and not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
+            raise serializers.ValidationError('올바른 좌표 범위를 입력해주세요.')
+        if data.get('base_price',0)<0 or data.get('total_seats',1)<1:
+            raise serializers.ValidationError('가격은 0 이상, 좌석 수는 1 이상이어야 합니다.')
+        return data
+
     class Meta:
         model = Performance
         fields = "__all__"

@@ -2,6 +2,7 @@
 참조: 개발 기능 명세서 v2.0 3.2절(performance, performance_schedule, seat)
 """
 from django.db import models
+from common.uploads import validate_ui_image
 
 
 class PerformanceStatus(models.TextChoices):
@@ -41,6 +42,9 @@ class Performance(models.Model):
     performance_id = models.AutoField(primary_key=True)
     performance_name = models.CharField(max_length=100)
     description = models.TextField(blank=True)
+    image = models.ImageField(upload_to="performances/", blank=True, validators=[validate_ui_image])
+    latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
     venue_name = models.CharField(max_length=100)
     address = models.CharField(max_length=200)
     base_price = models.IntegerField()

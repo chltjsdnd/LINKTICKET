@@ -10,6 +10,8 @@ from django.views.decorators.http import require_GET, require_POST
 李몄“: 14.4??寃곗젣 ?붾㈃)
 """
 from rest_framework.views import APIView
+from rest_framework.permissions import IsAuthenticated
+from django.shortcuts import get_object_or_404
 
 from common.response import success_response
 from coupons.models import Coupon
@@ -21,16 +23,17 @@ from .serializers import PaymentCreateSerializer, PaymentDetailSerializer
 
 
 class PaymentCreateView(APIView):
-    """POST /api/payments/ ??14.4??'寃곗젣?섍린' 踰꾪듉.
-    TODO(18??15.2??: request.user? reservation.member ?뚯쑀沅?寃利?common.permissions.IsOwner) 異붽?."""
+    """Create a payment for a reservation owned by the authenticated member."""
+
+    permission_classes = [IsAuthenticated]
 
     def post(self, request):
         serializer = PaymentCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
 
-        reservation = Reservation.objects.get(pk=data["reservation_id"])
-        coupon = Coupon.objects.get(pk=data["coupon_id"]) if data.get("coupon_id") else None
+        reservation = get_object_or_404(Reservation,pk=data["reservation_id"],member=request.user)
+        coupon = get_object_or_404(Coupon,pk=data["coupon_id"],member=request.user) if data.get("coupon_id") else None
 
         payment = services.confirm_payment(reservation, data["payment_method"], coupon)
         return success_response(PaymentDetailSerializer(payment).data, status=201)
@@ -39,8 +42,10 @@ class PaymentCreateView(APIView):
 class PaymentRefundView(APIView):
     """POST /api/payments/{id}/refund/ - 결제 환불 API."""
 
+    permission_classes = [IsAuthenticated]
+
     def post(self, request, payment_id):
-        payment = Payment.objects.get(pk=payment_id)
+        payment = get_object_or_404(Payment,pk=payment_id,reservation__member=request.user)
         services.refund_payment(payment)
         return success_response(PaymentDetailSerializer(payment).data)
 
@@ -55,12 +60,8 @@ def context():
 
 def booking(request):
     data = request_booking(request)
-    venue = dict(VENUE)
-    if data['performance']['id'] != 'demo-iu':
-        venue = {k: '' for k in VENUE}
-        venue.update(name=data['performance']['venue'], address=data['performance']['venue'], description='해당 공연장 상세 정보는 준비 중입니다.', latitude=None, longitude=None, subway=[], buses=[], match_names=[], search_query=data['performance']['venue'])
-    data['venue'] = venue
-    data['venue_map_config'] = {'key': settings.KAKAO_MAP_JS_KEY if data['performance']['id'] == 'demo-iu' else '', 'venue': venue}
+    from .venue_context import map_context
+    data.update(map_context(data['performance']['id']))
     return render(request, 'payment/payment.html', data)
 
 @never_cache
@@ -114,7 +115,17 @@ def payment_complete(request):
         receipt = next((r for r in request.session.get('payment_history',[]) if r['code']==request.GET['receipt'] and r.get('member_id')==request.user.pk), None)
     if not receipt:
         return redirect('payment:checkout')
-    data = resolve_booking(receipt.get('performance_id', 'demo-iu'))
+    if receipt.get('performance_snapshot'):
+        data = context()
+        data['performance'] = receipt['performance_snapshot']
+        data['mock_config']['performanceId'] = receipt.get('performance_id', 'demo-iu')
+    else:
+        data = resolve_booking(receipt.get('performance_id', 'demo-iu'))
+    from .venue_context import map_context
+    data.update(map_context(receipt.get('performance_id','demo-iu')))
+    if receipt.get('performance_snapshot',{}).get('venue_data'):
+        data['venue'] = receipt['performance_snapshot']['venue_data']
+        data['venue_map_config']['venue'] = data['venue']
     data['receipt'] = receipt
     data['recommendations'] = RECOMMENDATIONS
     return render(request, 'payment/payment_complete.html', data)

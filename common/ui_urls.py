@@ -5,6 +5,9 @@ from events import ui_views as ev
 
 app_name = 'ui'
 urlpatterns = [
+    path('performance/<str:show_id>/booking-options/', v.booking_options, name='booking-options'),
+    path('performance/<str:show_id>/venue/', v.venue_data, name='venue-data'),
+    path('dashboard/events/', v.event_manage, name='event-manage'),
     path('nft/<int:collectible_id>/', ev.nft_detail, name='nft-detail'),
     path('nft/<int:collectible_id>/favorite/', ev.nft_favorite, name='nft-favorite'),
     path('staff/nft/', ev.nft_manage, name='nft-manage'),

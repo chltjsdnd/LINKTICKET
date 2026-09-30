@@ -32,6 +32,9 @@ class PhaseTwoTests(TestCase):
         ctx=resolve_booking(show_id)
         self.client.get('/booking/checkout/',{'performance':show_id})
         data=dict(performance_id=show_id,date=ctx['dates'][0]['id'],grade='VIP',seats='["2-5"]',discount='none',method='간편결제',approval_code='DEMO',terms_finance='on',terms_privacy='on',terms_provider='on',attempt=self.client.session['payment_attempt'])
+        if ctx.get('schedule_seats'):
+            # UI3 now uses persisted seats for DB performances, rather than mock IDs.
+            data['seats']=json.dumps([next(iter(ctx['schedule_seats'][data['date']]))])
         response=self.client.post('/booking/mock-pay/',data)
         self.assertEqual(response.url,'/booking/complete/')
         receipt=self.client.session['payment_receipt']

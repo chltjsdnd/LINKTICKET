@@ -17,13 +17,14 @@ def create_mock_receipt(data):
     prices = selected['prices'] if selected else PRICING
     schedule = next(item for item in dates if item['id'] == data['date'])
     quantity = len(data['seats'])
-    subtotal = prices[data['grade']] * quantity
+    seat_data = selected.get('schedule_seats',{}).get(data['date']) if selected else None
+    subtotal = sum(seat_data[s]['price'] for s in data['seats']) if seat_data is not None else prices[data['grade']] * quantity
     discount = subtotal // 5 if data['discount'] == 'youth' else min(subtotal, 10000) if data['discount'] == 'coupon' else 0
     fee = quantity * 2000
     return {
         'code': generate_reservation_code(), 'title': performance['title'], 'performance_id': performance.get('id', 'demo-iu'), 'schedule_id':schedule.get('schedule_id'), 'image':performance.get('image','payment/images/poster.webp'),
-        'venue': performance['venue'], 'schedule': f"{schedule.get('day', schedule['id'])} {schedule['time']}",
-        'seats': [f"1층 D구역 {s.split('-')[0]}열 {s.split('-')[1]}번" for s in data['seats']],
+        'performance_snapshot': performance, 'venue': performance['venue'], 'schedule': f"{schedule.get('day', schedule['id'])} {schedule['time']}",
+        'seats': [seat_data[s]['label'] for s in data['seats']] if seat_data is not None else [f"1층 D구역 {s.split('-')[0]}열 {s.split('-')[1]}번" for s in data['seats']],
         'grade': data['grade'], 'quantity': quantity, 'subtotal': subtotal,
         'discount': discount, 'fee': fee, 'total': subtotal - discount + fee,
         'name': '홍길동 (테스트)', 'phone': '010-0000-0000',

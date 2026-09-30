@@ -6,7 +6,7 @@ from .models import DigitalCollectible, Event, EventReward
 class EventSerializer(serializers.ModelSerializer):
     class Meta:
         model = Event
-        fields = ["event_id", "performance", "event_name", "event_type", "event_start", "event_end", "event_status"]
+        fields = ["event_id", "performance", "event_name", "event_type", "event_start", "event_end", "event_status", "content", "image"]
 
 
 class EventRewardSerializer(serializers.ModelSerializer):

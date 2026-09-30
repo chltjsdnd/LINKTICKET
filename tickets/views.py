@@ -1,7 +1,7 @@
 """
 참조: 14.7절(디지털 티켓 QR), 14.8절(STAFF 검표 화면)
 """
-from rest_framework import generics
+from rest_framework import generics, permissions
 from rest_framework.views import APIView
 
 from common.mixins import EnvelopeMixin
@@ -16,6 +16,7 @@ from .serializers import TicketSerializer, TicketVerifySerializer
 class TicketListView(EnvelopeMixin, generics.ListAPIView):
     """GET /api/tickets/ — 14.6절 마이페이지"""
 
+    permission_classes = [permissions.IsAuthenticated]
     serializer_class = TicketSerializer
 
     def get_queryset(self):
@@ -25,7 +26,10 @@ class TicketListView(EnvelopeMixin, generics.ListAPIView):
 class TicketDetailView(EnvelopeMixin, generics.RetrieveAPIView):
     """GET /api/tickets/{ticket_code}/ — 14.7절"""
 
-    queryset = Ticket.objects.all()
+    def get_queryset(self):
+        rows = Ticket.objects.all()
+        return rows if self.request.user.is_staff or self.request.user.is_superuser else rows.filter(reservation_seat__reservation__member=self.request.user)
+    permission_classes = [permissions.IsAuthenticated]
     serializer_class = TicketSerializer
     lookup_url_kwarg = "ticket_code"
     lookup_field = "ticket_code"

@@ -25,7 +25,7 @@ $("#login-btn").addEventListener("click", async () => {
   if (!login_id || !password) return showMessage(toast, "아이디와 비밀번호를 입력하세요.", "error");
   try {
     currentUser = await api.post("/auth/login/", { login_id, password });
-    onLoginSuccess();
+    window.location.reload();
   } catch (e) {
     showMessage(toast, e.message, "error");
   }

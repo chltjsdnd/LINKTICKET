@@ -25,8 +25,8 @@ def catalog_rows():
         schedule = p.schedules.order_by('performance_date').first()
         result.append(dict(id=str(p.pk), title=p.performance_name, artist=p.performance_name, genre=p.genre,
             category=p.get_genre_display(), venue=p.venue_name, region=p.address.split(' ')[0],
-            date=str(schedule.performance_date) if schedule else '', price=p.base_price, image='',
-            tags=[p.get_genre_display()], demo=False, description=p.description))
+            date=str(schedule.performance_date) if schedule else '', price=p.base_price, image=p.image.url if p.image else '',
+            dates=[str(s.performance_date) for s in p.schedules.all()], tags=[p.get_genre_display()], demo=False, description=p.description))
     return result, False
 
 
@@ -39,7 +39,7 @@ def page(request, template, data=None, **kwargs):
 
 def home(request):
     shows, demo = catalog_rows()
-    return page(request, 'ui/home.html', shows=shows[:6], demo=demo, notices=notice_rows()[:5], active='home')
+    return page(request, 'ui/home.html', shows=shows[:10], quick_shows=shows, demo=demo, notices=notice_rows()[:5], active='home')
 
 
 def performances(request):
@@ -51,14 +51,14 @@ def performances(request):
     price = request.GET.get('price', '')
     rows = [x for x in shows if (not q or q.lower() in (x['title']+x['venue']).lower()) and
             (genre == 'all' or x['genre'] == genre) and (not region or region in x['region']) and
-            (not date or x['date'] == date)]
+            (not date or date in x.get('dates', [x['date']]))]
     if price in ('50000', '100000', '150000'):
         rows = [x for x in rows if x['price'] <= int(price)]
     sort = request.GET.get('sort', 'new')
     rows.sort(key=lambda x: x['price'] if sort == 'price' else x['date'], reverse=sort == 'new')
     query = request.GET.copy()
     query.pop('page', None)
-    return page(request, 'ui/performances.html', shows=Paginator(rows, 8).get_page(request.GET.get('page')),
+    return page(request, 'ui/performances.html', shows=Paginator(rows, 12).get_page(request.GET.get('page')),
         count=len(rows), demo=demo, q=q, genre=genre, region=region, date=date, price=price, sort=sort,
         query=query.urlencode(), active='performances')
 
@@ -72,14 +72,15 @@ def detail(request, show_id):
     else:
         p = get_object_or_404(Performance, pk=show_id, performance_status='PUBLISHED')
         show = dict(id=str(p.pk), title=p.performance_name, category=p.get_genre_display(), venue=p.venue_name,
-            description=p.description, price=p.base_price, image='', demo=False)
+            description=p.description, price=p.base_price, image=p.image.url if p.image else '', demo=False)
         schedules = p.schedules.order_by('performance_date')
     from payments.booking_context import resolve_booking
     try:
         booking_dates = resolve_booking(show_id)['dates']
     except Http404:
         booking_dates = []
-    return page(request, 'ui/detail.html', show=show, schedules=schedules, booking_dates=booking_dates, active='performances')
+    from payments.venue_context import map_context
+    return page(request, 'ui/detail.html', **map_context(show_id), show=show, schedules=schedules, booking_dates=booking_dates, active='performances')
 
 
 @ensure_csrf_cookie
@@ -140,7 +141,7 @@ def signout(request):
 def notice_rows():
     rows = Notice.objects.filter(is_published=True).select_related('author').order_by('-published_at','-pk')
     return [dict(id=n.pk, title=n.title, content=n.content, category=n.get_notice_type_display(),
-        author=n.author.get_full_name() or 'LINKTICKET 운영팀', date=(n.published_at or n.created_at).strftime('%Y.%m.%d'), views=n.view_count) for n in rows]
+        author=n.author.get_full_name() or 'LINKTICKET 운영팀', image=n.image.url if n.image else '', date=(n.published_at or n.created_at).strftime('%Y.%m.%d'), views=n.view_count) for n in rows]
 
 
 def notices(request):
@@ -180,8 +181,14 @@ def mypage(request, section='profile'):
         return redirect('ui:mypage')
     if section not in valid:
         raise Http404
+    from .ui_forms import ProfileForm
+    profile_form = ProfileForm(request.POST or None, instance=request.user) if section == 'profile' else None
     form = PasswordChangeForm(request.user, request.POST or None) if section == 'password' else None
     if request.method == 'POST':
+        if section == 'profile' and profile_form.is_valid():
+            profile_form.save()
+            messages.success(request, '회원 정보를 저장했습니다.')
+            return redirect('ui:mypage')
         if section == 'password' and form.is_valid():
             update_session_auth_hash(request, form.save())
             messages.success(request, '비밀번호를 변경했습니다.')
@@ -194,15 +201,17 @@ def mypage(request, section='profile'):
     collectibles = list(DigitalCollectible.objects.filter(member=request.user).select_related('performance','source_reservation'))
     for item in collectibles: present(item, request.user)
     reservation_rows = list(Reservation.objects.filter(member=request.user).select_related('schedule__performance').prefetch_related('reservation_seats__ticket'))
+    if request.GET.get('reservation','').isdigit():
+        reservation_rows = [row for row in reservation_rows if row.pk == int(request.GET['reservation'])]
     for row in reservation_rows:
         row.linked_collectibles = [item for item in collectibles if item.source_reservation_id == row.pk]
         row.owned_tickets = Ticket.objects.filter(reservation_seat__reservation=row)
-    return page(request, 'ui/mypage.html', section=section, form=form,
-        history=[r for r in request.session.get('payment_history',[]) if r.get('member_id') == request.user.pk],
-        reservations=reservation_rows,
-        tickets=Ticket.objects.filter(reservation_seat__reservation__member=request.user),
-        coupons=Coupon.objects.filter(member=request.user),
-        collectibles=collectibles,
+    return page(request, 'ui/mypage.html', section=section, form=form, profile_form=profile_form,
+        history=Paginator([r for r in reversed(request.session.get('payment_history',[])) if r.get('member_id') == request.user.pk],10).get_page(request.GET.get('mock_page')),
+        reservations=Paginator(sorted(reservation_rows,key=lambda r:r.pk,reverse=True),10).get_page(request.GET.get('page')),
+        tickets=Paginator(Ticket.objects.filter(reservation_seat__reservation__member=request.user).select_related('reservation_seat__reservation__schedule__performance').order_by('-pk'),10).get_page(request.GET.get('page')),
+        coupons=Paginator(Coupon.objects.filter(member=request.user).order_by('-pk'),10).get_page(request.GET.get('page')),
+        collectibles=Paginator(sorted(collectibles,key=lambda x:x.pk,reverse=True),12).get_page(request.GET.get('page')),
         receipt=request.session.get('payment_receipt'), shows=catalog_rows()[0])
 
 
@@ -215,3 +224,35 @@ def collected(request, page):
 def operations(request, page):
     # Page shell contains no private data; APIs enforce existing staff/admin permissions.
     return render(request, f'operations/{page}.html', {'active': page})
+
+
+def venue_data(request, show_id):
+    from django.http import JsonResponse
+    from payments.venue_context import venue_for
+    if str(show_id).isdigit():
+        rows=Performance.objects.all()
+        if not (request.user.is_authenticated and (request.user.is_staff or request.user.is_superuser)):
+            rows=rows.filter(performance_status='PUBLISHED')
+        get_object_or_404(rows,pk=show_id)
+    elif not any(s['id']==show_id for s in SHOWS):
+        raise Http404
+    return JsonResponse(venue_for(show_id))
+
+@login_required
+def event_manage(request):
+    from django.core.exceptions import PermissionDenied
+    from events.models import Event
+    from .ui_forms import EventForm
+    if not request.user.is_superuser: raise PermissionDenied
+    instance=get_object_or_404(Event,pk=request.GET['edit']) if request.GET.get('edit','').isdigit() else None
+    form=EventForm(request.POST or None,request.FILES or None,instance=instance)
+    if request.method=='POST' and form.is_valid():
+        form.save();messages.success(request,'이벤트를 저장했습니다.')
+        return redirect('ui:event-manage')
+    return render(request,'operations/event_form.html',{'form':form,'editing':instance,'items':Paginator(Event.objects.order_by('-pk'),10).get_page(request.GET.get('page'))})
+
+
+def booking_options(request, show_id):
+    from django.http import JsonResponse
+    from payments.booking_context import resolve_booking
+    return JsonResponse({'dates':resolve_booking(show_id)['dates']})

@@ -1,7 +1,8 @@
 """
 참조: 14.3절, 14.5절, 14.6절
 """
-from rest_framework import generics
+from rest_framework import generics, permissions
+from django.shortcuts import get_object_or_404
 from rest_framework.views import APIView
 
 from common.mixins import EnvelopeMixin
@@ -15,6 +16,8 @@ from .serializers import ReservationCreateSerializer, ReservationDetailSerialize
 
 class ReservationCreateView(APIView):
     """POST /api/reservations/ — 14.3절 '결제하기' 버튼"""
+
+    permission_classes = [permissions.IsAuthenticated]
 
     def post(self, request):
         serializer = ReservationCreateSerializer(data=request.data)
@@ -30,7 +33,11 @@ class ReservationCreateView(APIView):
 class ReservationDetailView(EnvelopeMixin, generics.RetrieveAPIView):
     """GET /api/reservations/{id}/ — 14.4절, 14.5절"""
 
-    queryset = Reservation.objects.all()
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        rows = Reservation.objects.all()
+        return rows if self.request.user.is_superuser else rows.filter(member=self.request.user)
     serializer_class = ReservationDetailSerializer
     lookup_url_kwarg = "reservation_id"
     lookup_field = "reservation_id"
@@ -39,6 +46,7 @@ class ReservationDetailView(EnvelopeMixin, generics.RetrieveAPIView):
 class ReservationListView(EnvelopeMixin, generics.ListAPIView):
     """GET /api/reservations/mine/ — 14.6절 마이페이지"""
 
+    permission_classes = [permissions.IsAuthenticated]
     serializer_class = ReservationDetailSerializer
 
     def get_queryset(self):
@@ -48,8 +56,10 @@ class ReservationListView(EnvelopeMixin, generics.ListAPIView):
 class ReservationCancelView(APIView):
     """POST /api/reservations/{id}/cancel/ — 14.6절"""
 
+    permission_classes = [permissions.IsAuthenticated]
+
     def post(self, request, reservation_id):
-        reservation = Reservation.objects.get(pk=reservation_id)
+        reservation = get_object_or_404(Reservation,pk=reservation_id,member=request.user)
         services.cancel_reservation(reservation, allow_seat_resale=True)  # 18장: 재판매 정책 팀 확정 필요
         return success_response()
 

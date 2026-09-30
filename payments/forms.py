@@ -1,4 +1,3 @@
-import re
 from django import forms
 from .mock_data import DATES, PRICING, CARDS, SEATS
 from .mock_services import METHODS, INSTALLMENTS
@@ -19,19 +18,25 @@ class MockPaymentForm(forms.Form):
 
     def __init__(self, *args, booking_context=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.booking_context = booking_context or {}
+        self.seat_data = SEATS
         if booking_context:
+            self.fields['grade'].choices = [(g,g) for g in booking_context['prices']]
+            schedules = booking_context.get('schedule_seats',{})
+            if schedules:
+                self.seat_data = schedules.get(str(self.data.get('date','')), {})
             self.fields['date'].choices = [(d['id'], d['day']) for d in booking_context['dates']]
 
     def clean_seats(self):
         seats = self.cleaned_data['seats']
         if not isinstance(seats, list) or not 1 <= len(seats) <= 4:
             raise forms.ValidationError('좌석을 1~4개 선택해주세요.')
-        if any(not isinstance(s, str) or not re.fullmatch(r'[1-9][0-9]?-[1-9][0-9]?', s) for s in seats):
+        if any(not isinstance(s, str) or s not in self.seat_data for s in seats):
             raise forms.ValidationError('올바른 좌석을 선택해주세요.')
         if len(set(seats)) != len(seats):
             raise forms.ValidationError('중복 좌석은 선택할 수 없습니다.')
         for seat in seats:
-            if seat not in SEATS or SEATS[seat]['status'] != 'available':
+            if seat not in self.seat_data or self.seat_data[seat]['status'] != 'available':
                 raise forms.ValidationError('선택할 수 없는 좌석입니다.')
         return seats
 
@@ -44,7 +49,7 @@ class MockPaymentForm(forms.Form):
     def clean(self):
         data = super().clean()
         if data.get('grade') and data.get('seats'):
-            if any(SEATS[seat]['grade'] != data['grade'] for seat in data['seats']):
+            if any(self.seat_data[seat]['grade'] != data['grade'] for seat in data['seats']):
                 self.add_error('seats', '선택한 등급의 좌석만 예매할 수 있습니다.')
         if data.get('method') == '신용카드':
             if not data.get('card'):

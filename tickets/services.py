@@ -6,6 +6,7 @@ import secrets
 import uuid
 
 from django.db import transaction
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
 from common.exceptions import TicketAlreadyUsed, TicketBlocked, TicketCancelled, TicketExpired
@@ -41,7 +42,7 @@ def issue_ticket(reservation_seat):
 def verify_ticket(raw_token: str, staff_member) -> Ticket:
     """7.3~7.4절: QR 검증 + USED 변경을 하나의 트랜잭션으로 처리한다."""
     token_hash = _hash_token(raw_token)
-    ticket = Ticket.objects.select_for_update().get(qr_token_hash=token_hash)
+    ticket = get_object_or_404(Ticket.objects.select_for_update(), qr_token_hash=token_hash)
 
     if ticket.ticket_status == TicketStatus.USED:
         raise TicketAlreadyUsed()
@@ -49,7 +50,7 @@ def verify_ticket(raw_token: str, staff_member) -> Ticket:
         raise TicketCancelled()
     if ticket.ticket_status == TicketStatus.BLOCKED:
         raise TicketBlocked()
-    if ticket.expires_at and timezone.now() > ticket.expires_at:
+    if ticket.ticket_status == TicketStatus.EXPIRED or (ticket.expires_at and timezone.now() > ticket.expires_at):
         ticket.ticket_status = TicketStatus.EXPIRED
         ticket.save(update_fields=["ticket_status", "updated_at"])
         raise TicketExpired()

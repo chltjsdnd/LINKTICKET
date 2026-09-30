@@ -6,6 +6,7 @@ const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => Array.from(document.querySelectorAll(sel));
 const toast = $("#toast");
 let editingNoticeId = null;
+let editingPerformanceId = null;
 
 let currentUser = null; // {member_id, login_id, name, role, ...} — 로그인 성공 시 세팅
 
@@ -26,7 +27,7 @@ $("#login-btn").addEventListener("click", async () => {
   if (!login_id || !password) return showMessage(toast, "아이디와 비밀번호를 입력하세요.", "error");
   try {
     currentUser = await api.post("/auth/login/", { login_id, password });
-    onLoginSuccess();
+    window.location.reload();
   } catch (e) {
     showMessage(toast, e.message, "error");
   }
@@ -70,10 +71,16 @@ $("#performance-form").addEventListener("submit", async (ev) => {
     description: form.description.value,
   };
   try {
-    await api.post("/staff/performances/", body);
+    const upload=new FormData();Object.entries(body).forEach(([k,v])=>upload.append(k,v));
+    for(const key of ["latitude","longitude"])if(form.elements[key].value)upload.append(key,form.elements[key].value);
+    if(form.image.files[0])upload.append("image",form.image.files[0]);
+    const saved=editingPerformanceId ? await api.patch(`/staff/performances/${editingPerformanceId}/`,upload) : await api.post("/staff/performances/", upload);
+    editingPerformanceId=null;$("#performance-form button[type=submit]").textContent="공연 등록";
     showMessage(toast, "공연이 등록되었습니다.", "success");
     form.reset();
-    loadPerformances();
+    await loadPerformances();
+    $("#s-performance").value=String(saved.performance_id);
+    await loadSchedules();
   } catch (e) {
     showMessage(toast, e.message, "error");
   }
@@ -94,7 +101,8 @@ $("#schedule-form").addEventListener("submit", async (ev) => {
   try {
     const schedule = await api.post(`/staff/performances/${performanceId}/schedules/`, body);
     showMessage(toast, `회차가 등록되었습니다 (회차 ID: ${schedule.schedule_id}).`, "success");
-    form.reset();
+    await loadSchedules();
+    $("#seat-schedule").value=String(schedule.schedule_id);
   } catch (e) {
     showMessage(toast, e.message, "error");
   }
@@ -130,6 +138,7 @@ $("#seat-form").addEventListener("submit", async (ev) => {
 async function loadPerformances() {
   const listEl = $("#performance-list");
   const selectEl = $("#s-performance");
+  const selectedPerformance=selectEl.value;
   try {
     const performances = await api.get("/performances/");
     if (!performances || performances.length === 0) {
@@ -145,19 +154,27 @@ async function loadPerformances() {
             .map(
               (p) => `<tr>
                 <td>${p.performance_id}</td>
-                <td>${escapeHtml(p.performance_name)}</td>
+                <td>${escapeHtml(p.performance_name)} <button type="button" data-edit-performance="${p.performance_id}">수정</button></td>
                 <td>${escapeHtml(p.genre)}</td>
                 <td><span class="status-badge">${escapeHtml(p.performance_status)}</span></td>
-                <td>${escapeHtml(p.venue_name)}</td><td><button type="button" data-publish="${p.performance_id}" data-status="${p.performance_status === "PUBLISHED" ? "DRAFT" : "PUBLISHED"}">${p.performance_status === "PUBLISHED" ? "공개 해제" : "공개"}</button></td>
+                <td>${escapeHtml(p.venue_name)} <button type="button" data-map data-map-source="/performance/${p.performance_id}/venue/">지도보기</button></td><td><button type="button" data-publish="${p.performance_id}" data-status="${p.performance_status === "PUBLISHED" ? "DRAFT" : "PUBLISHED"}">${p.performance_status === "PUBLISHED" ? "공개 해제" : "공개"}</button></td>
               </tr>`
             )
             .join("")}
         </tbody>
       </table>`;
+    listEl.querySelectorAll('[data-edit-performance]').forEach(button=>button.addEventListener('click',async()=>{
+      try{const data=await api.get(`/performances/${button.dataset.editPerformance}/`);editingPerformanceId=data.performance_id;
+      const form=$('#performance-form');for(const key of ['performance_name','genre','venue_name','address','base_price','total_seats','description','latitude','longitude'])form.elements[key].value=data[key]??'';
+      form.image.value='';$('#performance-form button[type=submit]').textContent='공연 수정 저장';form.scrollIntoView({behavior:'smooth',block:'start'});
+      }catch(e){showMessage(toast,e.message,'error');}
+    }));
     listEl.querySelectorAll('[data-publish]').forEach(button=>button.addEventListener('click',async()=>{try{await api.patch(`/staff/performances/${button.dataset.publish}/`,{performance_status:button.dataset.status});loadPerformances();}catch(e){showMessage(toast,e.message,'error');}}));
     selectEl.innerHTML = performances
       .map((p) => `<option value="${p.performance_id}">${escapeHtml(p.performance_name)} (#${p.performance_id})</option>`)
       .join("");
+    if([...selectEl.options].some(o=>o.value===selectedPerformance))selectEl.value=selectedPerformance;
+    await loadSchedules();
   } catch (e) {
     listEl.innerHTML = `<div class="empty-state">불러오지 못했습니다: ${escapeHtml(e.message)}</div>`;
   }
@@ -174,8 +191,10 @@ $("#notice-form").addEventListener("submit", async (ev) => {
     is_published: form.is_published.checked,
   };
   try {
-    if(editingNoticeId) await api.patch(`/staff/notices/${editingNoticeId}/`, body);
-    else await api.post("/staff/notices/", body);
+    const upload=new FormData();Object.entries(body).forEach(([k,v])=>upload.append(k,v));
+    if(form.image.files[0])upload.append("image",form.image.files[0]);
+    if(editingNoticeId) await api.patch(`/staff/notices/${editingNoticeId}/`, upload);
+    else await api.post("/staff/notices/", upload);
     editingNoticeId=null;
     $("#notice-form button[type=submit]").textContent="공지 등록";
     showMessage(toast, "공지가 등록되었습니다.", "success");
@@ -265,3 +284,13 @@ api.get('/auth/me/').then(user => { currentUser = user; onLoginSuccess(); }).cat
 const requestedTab=location.hash.slice(1);if(["performances","notices","verify"].includes(requestedTab))document.querySelector(`[data-tab="${requestedTab}"]`).click();
 
 $('#notice-edit-cancel')?.addEventListener('click',()=>{editingNoticeId=null;$('#notice-form').reset();$('#notice-form button[type=submit]').textContent='공지 등록';});
+
+async function loadSchedules(){
+ const id=$('#s-performance').value, target=$('#seat-schedule');
+ if(!id){target.replaceChildren();return;}
+ try{const rows=await api.get(`/performances/${id}/schedules/`);target.replaceChildren(...rows.map(s=>new Option(`${s.performance_date} ${s.start_time} · #${s.schedule_id}`,s.schedule_id)));}
+ catch(e){showMessage(toast,e.message,'error');}
+}
+$('#s-performance').addEventListener('change',loadSchedules);
+
+$('#performance-edit-cancel').addEventListener('click',()=>{editingPerformanceId=null;$('#performance-form').reset();$('#performance-form button[type=submit]').textContent='공연 등록';});

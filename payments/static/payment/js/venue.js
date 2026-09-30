@@ -9,7 +9,7 @@
   config.key = typeof config.key === 'string' ? config.key.trim() : '';
   // Never log config, script URLs, events or SDK exceptions: they may contain the key.
   const fail = code => console.error('[LINKTICKET map] ' + code);
-  const venue = config.venue;
+  let venue = config.venue, opener;
   const $ = selector => dialog.querySelector(selector);
   const $$ = selector => [...dialog.querySelectorAll(selector)];
   const mapNode = $('#lt-kakao-map');
@@ -79,7 +79,7 @@
   }
   async function initMap() {
     if (!config.key) {
-      fail('config-key-missing: this page received no key from the running Django server');
+      // Missing optional configuration is a visible state, not a JS failure.
       showFallback('카카오맵 API 키를 설정하면 공연장 지도가 표시됩니다.');
       return;
     }
@@ -113,21 +113,34 @@
       showFallback(locationError ? '공연장 위치를 확인하지 못했습니다. 카카오맵 검색을 이용해주세요.' : '지도를 불러오지 못했습니다. API 키·등록 도메인·Kakao Map 활성화와 네트워크 연결을 확인해주세요.');
     }
   }
-  document.querySelector('[data-map]')?.addEventListener('click', () => {
-    if (dialog.open) return;
-    dialog.showModal();
-    document.body.classList.add('lt-venue-open');
-    requestAnimationFrame(() => {
-      if (!opening) opening = initMap().finally(() => { opening = null; });
-      else relayout();
-    });
+  function updateVenue(next){
+    venue=next;map=null;center=null;mapNode.replaceChildren();
+    $('.lt-venue-info h3').textContent=venue.name;
+    $('.lt-venue-info h3 + p').textContent=venue.description||'';
+    const values=$$('.lt-venue-info dd');[venue.address,venue.name,venue.phone||'미등록',venue.capacity||'미등록'].forEach((v,i)=>values[i].textContent=v||'미등록');
+    $('.lt-venue-address span').textContent=venue.address||'주소 미등록';
+    $('.lt-venue-photo')?.setAttribute('hidden','');
+    $('.lt-kakao-link').href='https://map.kakao.com/link/search/'+encodeURIComponent(venue.search_query||venue.name);
+    $('.lt-directions').removeAttribute('href');$('.lt-directions').setAttribute('aria-disabled','true');
+    $$('[data-map-type], [data-venue-zoom], [data-venue-center]').forEach(b=>b.disabled=true);
+    $$('[data-venue-panel]').forEach(panel=>{panel.replaceChildren();const p=document.createElement('p');p.textContent='등록된 추가 안내가 없습니다. 공연장에 확인해주세요.';panel.append(p);});
+  }
+  document.addEventListener('click', async event => {
+    const button=event.target.closest('[data-map]');if(!button||dialog.open||opening)return;
+    opener=button;button.disabled=true;
+    try {
+      if(button.dataset.mapSource){const response=await fetch(button.dataset.mapSource);if(!response.ok)throw Error();updateVenue(await response.json());}
+      dialog.showModal();document.body.classList.add('lt-venue-open');
+      opening=initMap();await opening;
+    }catch(_){status.textContent='공연장 정보를 불러오지 못했습니다.';if(!dialog.open)dialog.showModal();}
+    finally{opening=null;button.disabled=false;}
   });
   $('.lt-venue-close').addEventListener('click', () => dialog.close());
   let outsideDown = false;
   const outside = event => { const rect = dialog.getBoundingClientRect(); return event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom; };
   dialog.addEventListener('pointerdown', event => { outsideDown = event.target === dialog && outside(event); });
   dialog.addEventListener('click', event => { if (outsideDown && event.target === dialog && outside(event)) dialog.close(); outsideDown = false; });
-  dialog.addEventListener('close', () => { document.body.classList.remove('lt-venue-open'); document.querySelector('[data-map]')?.focus(); });
+  dialog.addEventListener('close', () => { document.body.classList.remove('lt-venue-open'); opener?.focus(); });
   // Native dialog handles Escape and traps keyboard focus.
   new ResizeObserver(() => requestAnimationFrame(relayout)).observe(mapNode);
   $$('[data-map-type]').forEach(button => button.addEventListener('click', () => {

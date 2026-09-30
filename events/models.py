@@ -2,6 +2,7 @@
 참조: 개발 기능 명세서 v2.0 3.2절(event, event_reward, digital_collectible), 10장
 """
 from django.db import models
+from common.uploads import validate_ui_image
 
 from accounts.models import Member
 from catalog.models import Performance
@@ -33,6 +34,8 @@ class Event(models.Model):
     event_id = models.AutoField(primary_key=True)
     performance = models.ForeignKey(Performance, on_delete=models.CASCADE, db_column="performance_id")
     event_name = models.CharField(max_length=100)
+    content = models.TextField(blank=True)
+    image = models.ImageField(upload_to="events/", blank=True, validators=[validate_ui_image])
     event_type = models.CharField(max_length=20)
     event_start = models.DateTimeField()
     event_end = models.DateTimeField()
@@ -68,6 +71,7 @@ class DigitalCollectible(models.Model):
     source_reservation = models.ForeignKey(
         Reservation, on_delete=models.SET_NULL, null=True, blank=True, db_column="source_reservation_id"
     )
+    source_ticket = models.ForeignKey("tickets.Ticket", on_delete=models.SET_NULL, null=True, blank=True, related_name="collectibles")
     collectible_name = models.CharField(max_length=150)
     collectible_code = models.CharField(max_length=100, unique=True)
     image_path = models.CharField(max_length=255, blank=True)

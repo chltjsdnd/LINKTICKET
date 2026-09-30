@@ -2,6 +2,7 @@
 참조: 개발 기능 명세서 v2.0 3.2절(notice)
 """
 from django.db import models
+from common.uploads import validate_ui_image
 
 from accounts.models import Member
 
@@ -21,6 +22,7 @@ class Notice(models.Model):
     author = models.ForeignKey(Member, on_delete=models.PROTECT, db_column="author_id")
     title = models.CharField(max_length=200)
     content = models.TextField()
+    image = models.ImageField(upload_to="notices/", blank=True, validators=[validate_ui_image])
     is_published = models.BooleanField(default=False)
     published_at = models.DateTimeField(null=True, blank=True)
     view_count = models.IntegerField(default=0)

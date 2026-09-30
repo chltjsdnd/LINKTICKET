@@ -74,9 +74,11 @@ TEMPLATES = [
         "DIRS": [BASE_DIR / "templates"],
         "APP_DIRS": True,
         "OPTIONS": {
+            "libraries": {"ui": "common.templatetags.ui"},
             "context_processors": [
                 "django.template.context_processors.debug",
                 "django.template.context_processors.request",
+                "payments.venue_context.common_map",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
             ],

@@ -3,14 +3,17 @@
   const config = JSON.parse(document.getElementById('payment-config').textContent);
   const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
   const storageKey = 'linkticket.payment.demo.v3.' + config.performanceId;
-  const defaultState = () => ({date:Object.keys(config.dates)[0], grade:'VIP', seats:[], discount:'none'});
+  const defaultState = () => ({date:Object.keys(config.dates)[0], grade:Object.keys(config.prices)[0], seats:[], discount:'none'});
   const dates = config.dates;
-  const seatData = config.seats;
+  let seatData = config.scheduleSeats?.[Object.keys(config.dates)[0]] || config.seats;
+  const labelFor=id=>seatData[id]?.label||id;
+  const priceFor=id=>seatData[id]?.price ?? config.prices[state.grade];
   const isAvailable = (id, grade) => seatData[id]?.status === 'available' && seatData[id].grade === grade;
   let state = defaultState();
   try { const saved = JSON.parse(sessionStorage.getItem(storageKey));
     if (saved && dates[saved.date] && Object.hasOwn(config.prices,saved.grade) && ['none','youth','coupon'].includes(saved.discount) && Array.isArray(saved.seats)) {
-      state = {...saved, seats:[...new Set(saved.seats)].filter(id => {if(typeof id !== 'string' || !/^\d{1,2}-\d{1,2}$/.test(id)) return false; return isAvailable(id,saved.grade);}).slice(0,config.maxSeats)};
+      seatData = config.scheduleSeats?.[saved.date] || config.seats;
+      state = {...saved, seats:[...new Set(saved.seats)].filter(id => {if(typeof id !== 'string' || !Object.hasOwn(seatData,id)) return false; return true;}).slice(0,config.maxSeats)};
     }
   } catch (_) { /* Private browsing or stale demo data: use defaults. */ }
   if(config.initialSchedule && state.date !== config.initialSchedule){state.date=config.initialSchedule;state.seats=[];}
@@ -19,13 +22,17 @@
   function toast(text) {const el=$('.lt-toast');el.textContent=text;el.classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('visible'),3500);}
   function modal(title,text) {$('#dialog-title').textContent=title;$('#dialog-text').textContent=text;$('.lt-dialog').showModal();}
   function save(){try{sessionStorage.setItem(storageKey,JSON.stringify(state));}catch(_){toast('브라우저 저장이 제한되어 페이지 이동 시 선택 정보가 초기화될 수 있습니다.');}}
-  function totals(){const subtotal=state.seats.length*config.prices[state.grade];const discount=state.discount==='youth'?Math.floor(subtotal*.2):state.discount==='coupon'?Math.min(subtotal,10000):0;const fee=state.seats.length*config.fee;return {subtotal,discount,fee,total:subtotal-discount+fee};}
+  function totals(){const subtotal=state.seats.reduce((sum,id)=>sum+priceFor(id),0);const discount=state.discount==='youth'?Math.floor(subtotal*.2):state.discount==='coupon'?Math.min(subtotal,10000):0;const fee=state.seats.length*config.fee;return {subtotal,discount,fee,total:subtotal-discount+fee};}
   function render(){
+    seatData=config.scheduleSeats?.[state.date] || config.seats;
+    if(Object.values(seatData).length&&!Object.values(seatData).some(s=>s.grade===state.grade))state.grade=Object.values(seatData)[0].grade;
+    state.seats=state.seats.filter(id=>isAvailable(id,state.grade));
+    buildGrid();
     const t=totals();
     for(const [attr,value] of Object.entries({'subtotal':t.subtotal,'discount-total':t.discount,'fee':t.fee,'total':t.total})) $$('[data-'+attr+']').forEach(el=>el.textContent=(attr==='discount-total'&&value?'-':'')+money(value));
     $$('[data-date-summary]').forEach(el=>el.textContent=dates[state.date]);
     $$('[data-date]').forEach(el=>{const active=el.dataset.date===state.date;el.classList.toggle('active',active);el.setAttribute('aria-pressed',String(active));});
-    $$('[data-grade]').forEach(el=>{const active=el.dataset.grade===state.grade;el.classList.toggle('active',active);el.setAttribute('aria-pressed',String(active));});
+    $$('[data-grade]').forEach(el=>{el.disabled=!Object.values(seatData).some(s=>s.grade===el.dataset.grade);const cost=el.querySelector('[data-money]');const match=Object.values(seatData).find(s=>s.grade===el.dataset.grade);if(cost&&match?.price!==undefined)cost.textContent=money(match.price);const active=el.dataset.grade===state.grade;el.classList.toggle('active',active);el.setAttribute('aria-pressed',String(active));});
     $$('[data-discount]').forEach(el=>el.value=state.discount);
     $$('[data-seat]').forEach(el=>{
       const info=seatData[el.dataset.seat], selected=state.seats.includes(el.dataset.seat);
@@ -40,14 +47,17 @@
     });
     $$('[data-remaining]').forEach(el=>el.textContent='잔여 '+Object.values(seatData).filter(s=>s.grade===el.dataset.remaining&&s.status==='available').length+'석');
     if($('[data-quantity]')) $('[data-quantity]').textContent=state.seats.length+'매';
-    if($('[data-seat-summary]')) $('[data-seat-summary]').textContent=state.seats.length?state.seats.map(id=>{const [r,c]=id.split('-');return `${state.grade}석 · 1층 D구역 ${r}열 ${c}번`;}).join(', '):'선택한 좌석 없음';
+    if($('[data-seat-summary]')) $('[data-seat-summary]').textContent=state.seats.length?state.seats.map(id=>{const [r,c]=id.split('-');return `${state.grade}석 · ${labelFor(id)}`;}).join(', '):'선택한 좌석 없음';
     const container=$('[data-selected-seats]');
-    if(container){container.replaceChildren();if(!state.seats.length){const p=document.createElement('p');p.textContent='좌석을 선택해주세요.';container.append(p);}state.seats.forEach(id=>{const [r,c]=id.split('-');const item=document.createElement('div');item.className='lt-seat-item';const dot=document.createElement('i');dot.textContent='●';const label=document.createElement('span');label.textContent=`1층 D구역 ${r}열 ${c}번`;const price=document.createElement('small');price.textContent=`${state.grade}석  ${money(config.prices[state.grade])}`;label.append(price);const remove=document.createElement('button');remove.textContent='×';remove.setAttribute('aria-label',`${r}열 ${c}번 선택 해제`);remove.addEventListener('click',()=>{state.seats=state.seats.filter(s=>s!==id);save();render();});item.append(dot,label,remove);container.append(item);});}
+    if(container){container.replaceChildren();if(!state.seats.length){const p=document.createElement('p');p.textContent='좌석을 선택해주세요.';container.append(p);}state.seats.forEach(id=>{const [r,c]=id.split('-');const item=document.createElement('div');item.className='lt-seat-item';const dot=document.createElement('i');dot.textContent='●';const label=document.createElement('span');label.textContent=labelFor(id);const price=document.createElement('small');price.textContent=`${state.grade}석  ${money(priceFor(id))}`;label.append(price);const remove=document.createElement('button');remove.textContent='×';remove.setAttribute('aria-label',`${labelFor(id)} 선택 해제`);remove.addEventListener('click',()=>{state.seats=state.seats.filter(s=>s!==id);save();render();});item.append(dot,label,remove);container.append(item);});}
   }
   $$('[data-money]').forEach(el=>el.textContent=money(Number(el.dataset.money)));
   const grid=$('.lt-seat-grid');
-  if(grid) Object.entries(seatData).forEach(([id,info])=>{
-    const seat=document.createElement('button');seat.type='button';seat.className='lt-seat';seat.dataset.seat=id;seat.dataset.seatGrade=info.grade;
+  let gridDate;
+  function buildGrid(){
+    if(!grid||gridDate===state.date)return;gridDate=state.date;grid.replaceChildren();
+    Object.entries(seatData).forEach(([id,info])=>{
+    const seat=document.createElement('button');seat.type='button';seat.className='lt-seat';seat.dataset.seat=id;seat.dataset.seatGrade=info.grade;seat.title=info.label;
     seat.classList.toggle('reserved',info.status==='reserved');
     seat.addEventListener('click',()=>{
       if(!isAvailable(id,state.grade))return;
@@ -57,7 +67,9 @@
       save();render();
     });grid.append(seat);
   });
-  $$('[data-date]').forEach(el=>el.addEventListener('click',()=>{if(state.date!==el.dataset.date){state.date=el.dataset.date;state.seats=[];toast('관람일이 변경되었습니다. 좌석을 다시 선택해주세요.');save();render();}}));
+    if(!Object.keys(seatData).length){const message=document.createElement('p');message.className='empty-state';message.textContent='등록된 좌석이 없습니다.';grid.append(message);}
+  }
+  $$('[data-date]').forEach(el=>el.addEventListener('click',()=>{if(state.date!==el.dataset.date){state.date=el.dataset.date;state.seats=[];const next=config.scheduleSeats?.[state.date];if(next&&Object.values(next).length)state.grade=Object.values(next)[0].grade;toast('관람일이 변경되었습니다. 좌석을 다시 선택해주세요.');save();render();}}));
   $$('[data-grade]').forEach(el=>el.addEventListener('click',()=>{if(state.grade!==el.dataset.grade){state.grade=el.dataset.grade;state.seats=[];toast('등급이 변경되어 기존 선택 좌석을 해제했습니다. 새 등급 좌석을 선택해주세요.');save();render();}}));
   $$('[data-discount]').forEach(el=>el.addEventListener('change',()=>{state.discount=el.value;save();render();}));
   $('[data-reset]')?.addEventListener('click',()=>{state.seats=[];save();render();});
