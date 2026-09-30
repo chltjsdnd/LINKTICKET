@@ -1,22 +1,4 @@
-"""
-팀 확정 DB(MariaDB)를 기본으로 쓰는 설정.
-
-기본값(아무 것도 설정하지 않으면)은 MariaDB(mysql 엔진)로 접속을 시도한다 — 팀이
-처음부터 확정한 DB가 MariaDB이므로 SQLite를 기본값으로 두지 않는다. 프로젝트 루트에
-`.env` 파일을 만들어서 DB_HOST/DB_NAME/DB_USER/DB_PASSWORD를 채우면 그 MariaDB(다른
-조원 PC, 또는 최종적으로 db-master 10.10.1.2)에 바로 연결된다(`.env.example` 참고).
-`.env`는 `.gitignore`에 이미 포함되어 있어 절대 커밋되지 않는다.
-
-DB 서버 없이 화면 UI만 잠깐 보고 싶은 예외적인 경우에 한해서만, `.env`에
-`DB_ENGINE=sqlite`를 명시적으로 넣으면 로컬 파일(db.sqlite3) 기반으로 돌아간다 — 이건
-기본 동작이 아니라 opt-in이고, 팀 공유 DB와는 완전히 별개의 데이터다.
-
-주의: 이 파일의 DEBUG=True, ALLOWED_HOSTS=* 기본값은 여전히 "로컬/팀 내부 테스트용"이다.
-실제 운영(WEB/WAS/DB/SOC Zone 배포)에는 절대 이 파일을 그대로 쓰지 않는다 — SECRET_KEY/
-DB 비밀번호는 반드시 Ansible Vault로 옮기고, DEBUG=False, ALLOWED_HOSTS를 실제 도메인/IP로
-좁혀야 하며, 운영 DB는 WAS Zone의 was-maxscale(10.10.2.5) 경유로 고정한다. README.md
-"settings.py에 반드시 들어가야 하는 항목" 절 참고.
-"""
+"""Shared development settings. Production uses config.settings_production."""
 import os
 from pathlib import Path
 
@@ -129,9 +111,9 @@ USE_TZ = True
 # DEBUG=True + runserver 조합에서는 collectstatic 없이 STATICFILES_DIRS가 바로 서빙된다.
 # 화면은 /staff/, /dashboard/의 Django 템플릿으로 렌더링한다.
 # collectstatic 결과는 향후 WEB 서버에서 STATIC_URL 경로로 제공할 수 있다.
-STATIC_URL = "static/"
+STATIC_URL = "/static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
-STATIC_ROOT = BASE_DIR / "staticfiles"
+STATIC_ROOT = Path(os.environ.get("STATIC_ROOT", BASE_DIR / "staticfiles"))
 KAKAO_MAP_JS_KEY = os.environ.get("KAKAO_MAP_JS_KEY", "")
 LOGIN_URL = "/login/"
 
@@ -149,4 +131,6 @@ REST_FRAMEWORK = {
 REDIS_URL = os.environ.get("REDIS_URL", "redis://127.0.0.1:6379/0")
 
 MEDIA_URL = '/media/'
-MEDIA_ROOT = BASE_DIR / 'media'
+MEDIA_ROOT = Path(os.environ.get('MEDIA_ROOT', BASE_DIR / 'media'))
+NFT_MEDIA_ROOT = os.environ.get('NFT_MEDIA_ROOT') or None
+NFT_MEDIA_URL = os.environ.get('NFT_MEDIA_URL', MEDIA_URL)

@@ -1,7 +1,7 @@
 from uuid import uuid4
 from pathlib import Path
 from django import forms
-from django.core.files.storage import default_storage
+from common.storage import nft_storage
 from accounts.models import Member
 from reservations.models import Reservation
 from tickets.models import Ticket
@@ -47,7 +47,7 @@ class CollectibleRegistrationForm(forms.ModelForm):
         image = self.cleaned_data.get('image')
         if image:
             suffix = {'PNG':'.png','JPEG':'.jpg','WEBP':'.webp'}[image.image.format]
-            instance.image_path = default_storage.save('nft/'+uuid4().hex+suffix, image)
+            instance.image_path = nft_storage().save('nft/'+uuid4().hex+suffix, image)
         if commit:
             instance.save()
         return instance

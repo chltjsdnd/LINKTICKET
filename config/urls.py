@@ -27,3 +27,6 @@ from django.conf import settings
 from django.conf.urls.static import static
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+
+    if settings.NFT_MEDIA_URL != settings.MEDIA_URL:
+        urlpatterns += static(settings.NFT_MEDIA_URL, document_root=settings.NFT_MEDIA_ROOT or settings.MEDIA_ROOT)

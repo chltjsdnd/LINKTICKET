@@ -16,3 +16,7 @@ vault_pass.txt
 staticfiles/
 
 media/
+
+venv/
+.env.*
+!.env.example
