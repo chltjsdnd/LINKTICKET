@@ -24,6 +24,9 @@ class MountedStorage(FileSystemStorage):
 
 def nft_image_url(name):
     # Resolving an existing URL must not require an upload mount.
+    if name and name.startswith('/nft_images/') and '..' not in Path(name).parts:
+        from urllib.parse import quote
+        return quote(name, safe='/')
     if not name or not settings.NFT_MEDIA_URL or name.startswith(('http:', 'https:', '/')):
         return ''
     return FileSystemStorage(base_url=settings.NFT_MEDIA_URL).url(name)

@@ -177,8 +177,8 @@ def mypage(request, section='profile'):
     from reservations.models import Reservation
     from tickets.models import Ticket
     from coupons.models import Coupon
-    from events.models import DigitalCollectible
-    valid = {'profile','reservations','tickets','coupons','interests','nft','password','notifications'}
+    from events.models import DigitalCollectible, NftItem, EventReward
+    valid = {'profile','reservations','tickets','coupons','interests','nft','rewards','password','notifications'}
     if section == 'membership':
         return redirect('ui:mypage')
     if section not in valid:
@@ -200,7 +200,13 @@ def mypage(request, section='profile'):
     # Profile/login must not eagerly query unrelated NFT or booking tables.
     collectibles = []
     nft_links_enabled = getattr(settings, 'COLLECTIBLE_LINKS_ENABLED', True)
-    if section in ('nft', 'reservations') and nft_links_enabled:
+    if section == 'nft':
+        from events.ui_views import present
+        nft_links_enabled = True
+        collectibles = list(NftItem.objects.filter(member=request.user).select_related('performance'))
+        for item in collectibles:
+            present(item, request.user, request)
+    elif section == 'reservations' and nft_links_enabled:
         from events.ui_views import present
         collectibles = list(DigitalCollectible.objects.filter(member=request.user).select_related('performance','source_reservation'))
         for item in collectibles:
@@ -217,6 +223,7 @@ def mypage(request, section='profile'):
         tickets=Paginator(Ticket.objects.filter(reservation_seat__reservation__member=request.user).select_related('reservation_seat__reservation__schedule__performance','reservation_seat__seat').order_by('-pk') if section == 'tickets' else [],10).get_page(request.GET.get('page')),
         coupons=Paginator(Coupon.objects.filter(member=request.user).only('coupon_name','discount_amount','coupon_status','expires_at').order_by('-pk') if section == 'coupons' else [],10).get_page(request.GET.get('page')),
         collectibles=Paginator(sorted(collectibles,key=lambda x:x.pk,reverse=True),12).get_page(request.GET.get('page')),
+        rewards=EventReward.objects.filter(member=request.user).select_related('event').order_by('-pk') if section == 'rewards' else [],
         receipt=request.session.get('payment_receipt'), shows=catalog_rows()[0] if section == 'interests' else [], nft_links_enabled=nft_links_enabled)
 
 

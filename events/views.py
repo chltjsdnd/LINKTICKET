@@ -3,6 +3,8 @@
 """
 from rest_framework import generics
 from rest_framework.views import APIView
+from rest_framework.permissions import IsAuthenticated
+from django.shortcuts import get_object_or_404
 
 from common.mixins import EnvelopeMixin
 from common.permissions import IsAdmin
@@ -24,12 +26,14 @@ class EventListView(EnvelopeMixin, generics.ListAPIView):
 class EventParticipateView(APIView):
     """POST /api/events/{id}/participate/"""
 
-    def post(self, request, event_id):
-        event = Event.objects.get(pk=event_id)
-        reservation_id = request.data.get("reservation_id")
-        reservation = Reservation.objects.get(pk=reservation_id) if reservation_id else None
+    permission_classes = [IsAuthenticated]
 
-        if reservation and not services.is_reservation_eligible(event, reservation):
+    def post(self, request, event_id):
+        event = get_object_or_404(Event, pk=event_id)
+        reservation_id = request.data.get("reservation_id")
+        reservation = get_object_or_404(Reservation, pk=reservation_id, member=request.user) if reservation_id else None
+
+        if not reservation or not services.is_reservation_eligible(event, reservation):
             return success_response({"eligible": False})
 
         reward = services.grant_event_reward(request.user, event, reservation)

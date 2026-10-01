@@ -1,10 +1,14 @@
 from django.urls import path
 from . import ui_views as v
+from . import upload_views
 
 from events import ui_views as ev
 
 app_name = 'ui'
 urlpatterns = [
+    path('media/<path:name>', upload_views.media_image, name='media-image'),
+    path('nft_images/<path:name>', upload_views.nft_image, name='nft-image'),
+    path('staff/rewards/', ev.reward_manage, name='reward-manage'),
     path('performance/<str:show_id>/booking-options/', v.booking_options, name='booking-options'),
     path('performance/<str:show_id>/venue/', v.venue_data, name='venue-data'),
     path('dashboard/events/', v.event_manage, name='event-manage'),

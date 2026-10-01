@@ -1,4 +1,4 @@
-{% extends 'base.html' %}{% load static %}{% block body_class %}operations{% endblock %}{% block extra_css %}<link rel="stylesheet" href="{% static 'linkticket/operations.css' %}">{% endblock %}{% block content %}
+{% extends 'base.html' %}{% load static %}{% block body_class %}operations{% endblock %}{% block extra_css %}<link rel="stylesheet" href="{% static 'linkticket/operations.css' %}">{% endblock %}{% block content %}<div class="container"><a class="button" href="{% url 'ui:reward-manage' %}">이벤트 보상 지급</a></div>
 <div class="app-shell">
 <div class="ops-banner"><h1>공연의 특별한 순간을 함께 만듭니다.</h1><p>LINKTICKET · STAFF</p></div>
   <div class="app-header">

@@ -12,7 +12,7 @@ class EventSerializer(serializers.ModelSerializer):
 class EventRewardSerializer(serializers.ModelSerializer):
     class Meta:
         model = EventReward
-        fields = ["reward_id", "event", "member", "reward_type", "reward_value", "reward_detail", "issued_at"]
+        fields = ["reward_id", "event", "member", "reward_type", "reward_value", "issued_at"]
 
 
 class DigitalCollectibleSerializer(serializers.ModelSerializer):

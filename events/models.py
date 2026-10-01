@@ -50,8 +50,7 @@ class EventReward(models.Model):
     event = models.ForeignKey(Event, on_delete=models.CASCADE, db_column="event_id")
     member = models.ForeignKey(Member, on_delete=models.CASCADE, db_column="member_id")
     reward_type = models.CharField(max_length=30, choices=EventRewardType.choices)
-    reward_value = models.IntegerField(null=True, blank=True)
-    reward_detail = models.CharField(max_length=255, null=True, blank=True)
+    reward_value = models.CharField(max_length=255, null=True, blank=True)
     issued_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -93,3 +92,35 @@ class CollectibleFavorite(models.Model):
     class Meta:
         db_table = 'collectible_favorite'
         constraints = [models.UniqueConstraint(fields=['member', 'collectible'], name='uniq_member_collectible_favorite')]
+
+
+class NftItem(models.Model):
+    """Map the existing NFT inventory without altering its schema or logical paths."""
+    nft_id = models.AutoField(primary_key=True)
+    member = models.ForeignKey(Member, on_delete=models.PROTECT, null=True, blank=True)
+    performance = models.ForeignKey(Performance, on_delete=models.PROTECT, null=True, blank=True)
+    artist_name = models.CharField(max_length=100)
+    nft_name = models.CharField(max_length=150)
+    image_path = models.CharField(max_length=255)
+    token_id = models.CharField(max_length=100, unique=True)
+    metadata_url = models.CharField(max_length=255, null=True, blank=True)
+    nft_status = models.CharField(max_length=20, choices=CollectibleStatus.choices, default=CollectibleStatus.ISSUED)
+    issued_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'nft_item'
+
+    @property
+    def collectible_name(self):
+        return self.nft_name
+
+    @property
+    def collectible_code(self):
+        return self.token_id
+
+    @property
+    def collectible_status(self):
+        return self.nft_status
+
+    def get_collectible_status_display(self):
+        return self.get_nft_status_display()

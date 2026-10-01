@@ -3,6 +3,7 @@
 """
 from django.db import models
 from common.uploads import validate_ui_image
+from common.db_fields import PerformanceGenreField
 
 
 class PerformanceStatus(models.TextChoices):
@@ -52,7 +53,7 @@ class Performance(models.Model):
     performance_status = models.CharField(
         max_length=20, choices=PerformanceStatus.choices, default=PerformanceStatus.DRAFT
     )
-    genre = models.CharField(max_length=20, choices=PerformanceGenre.choices)
+    genre = PerformanceGenreField(max_length=20, choices=PerformanceGenre.choices)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True, null=True, blank=True)
 

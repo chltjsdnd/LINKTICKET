@@ -6,60 +6,77 @@ from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import render, redirect, get_object_or_404
 from django.views.decorators.http import require_POST
-from .models import DigitalCollectible, CollectibleFavorite, Event
-from .forms import CollectibleRegistrationForm
+from .models import NftItem, Event
+from .nft_forms import NftRegistrationForm, RewardGrantForm
+
 
 def visible_collectibles(user):
-    query = Q(collectible_status='ISSUED')
-    if user.is_authenticated:
-        query |= Q(member=user)
-    return DigitalCollectible.objects.filter(query).select_related('performance','member','source_reservation__schedule__performance','source_ticket')
+    rows = NftItem.objects.select_related('performance', 'member')
+    if not user.is_authenticated:
+        return rows.none()
+    return rows if user.is_staff else rows.filter(member=user)
 
-def present(item, user):
+
+def favorite_ids(request):
+    return request.session.get('nft_favorites_' + str(request.user.pk), [])
+
+
+def present(item, user, request=None):
     item.preview_url = nft_image_url(item.image_path)
-    item.metadata_link = item.metadata_url if item.metadata_url.startswith(('https://','http://')) else ''
-    item.is_favorite = user.is_authenticated and item.favorites.filter(member=user).exists()
+    item.metadata_link = item.metadata_url if (item.metadata_url or '').startswith(('https://', 'http://')) else ''
+    item.is_favorite = bool(request and item.pk in favorite_ids(request))
     return item
 
+
+@login_required
 def nft_list(request):
     rows = visible_collectibles(request.user).order_by('-issued_at')
-    tab = request.GET.get('tab','all')
-    if tab in ('owned','favorites') and not request.user.is_authenticated:
-        return redirect('/login/?next='+request.get_full_path())
+    tab = request.GET.get('tab', 'all')
     if tab == 'owned': rows = rows.filter(member=request.user)
-    if tab == 'favorites': rows = rows.filter(favorites__member=request.user)
-    q = request.GET.get('q','').strip()
-    if q: rows = rows.filter(Q(collectible_name__icontains=q)|Q(performance__performance_name__icontains=q))
-    items = Paginator(rows,12).get_page(request.GET.get('page'))
-    for item in items: present(item,request.user)
-    return render(request,'ui/nfts.html',{'items':items,'tab':tab,'q':q,'active':'nft'})
+    if tab == 'favorites': rows = rows.filter(pk__in=favorite_ids(request))
+    q = request.GET.get('q', '').strip()
+    if q: rows = rows.filter(Q(nft_name__icontains=q) | Q(performance__performance_name__icontains=q))
+    items = Paginator(rows, 12).get_page(request.GET.get('page'))
+    for item in items: present(item, request.user, request)
+    return render(request, 'ui/nfts.html', {'items': items, 'tab': tab, 'q': q, 'active': 'nft'})
 
+
+@login_required
 def nft_detail(request, collectible_id):
-    item = present(get_object_or_404(visible_collectibles(request.user),pk=collectible_id),request.user)
-    related_tickets = item.source_reservation.reservation_seats.select_related('ticket') if item.member_id == request.user.pk and item.source_reservation_id else []
-    return render(request,'ui/nft_detail.html',{'item':item,'related_tickets':related_tickets,'active':'nft'})
+    item = present(get_object_or_404(visible_collectibles(request.user), pk=collectible_id), request.user, request)
+    return render(request, 'ui/nft_detail.html', {'item': item, 'related_tickets': [], 'active': 'nft'})
+
 
 @login_required
 @require_POST
 def nft_favorite(request, collectible_id):
-    item = get_object_or_404(visible_collectibles(request.user),pk=collectible_id)
-    # Explicit desired state makes repeated submissions idempotent.
-    if request.POST.get('favorite') == '1':
-        CollectibleFavorite.objects.get_or_create(member=request.user,collectible=item)
-    else:
-        CollectibleFavorite.objects.filter(member=request.user,collectible=item).delete()
-    if request.POST.get('origin') == 'list':
-        return redirect('ui:nft')
-    return redirect('ui:nft-detail',collectible_id=item.pk)
+    item = get_object_or_404(visible_collectibles(request.user), pk=collectible_id)
+    values = set(favorite_ids(request))
+    if request.POST.get('favorite') == '1': values.add(item.pk)
+    else: values.discard(item.pk)
+    request.session['nft_favorites_' + str(request.user.pk)] = sorted(values)
+    return redirect('ui:nft') if request.POST.get('origin') == 'list' else redirect('ui:nft-detail', collectible_id=item.pk)
 
-@user_passes_test(lambda u:u.is_authenticated and (u.is_staff or u.is_superuser))
+
+@user_passes_test(lambda u: u.is_authenticated and u.is_staff)
 def nft_manage(request):
-    form = CollectibleRegistrationForm(request.POST or None, request.FILES or None)
+    form = NftRegistrationForm(request.POST or None, request.FILES or None)
     if request.method == 'POST' and form.is_valid():
         item = form.save()
-        messages.success(request,'NFT를 등록했습니다. 발급 상태에 따라 사용자 화면에 표시됩니다.')
-        return redirect('ui:nft-detail',collectible_id=item.pk) if item.collectible_status=='ISSUED' else redirect('ui:nft-manage')
-    return render(request,'operations/nft_form.html',{'form':form,'items':Paginator(DigitalCollectible.objects.select_related('member','performance').order_by('-issued_at'),10).get_page(request.GET.get('page'))})
+        messages.success(request, 'NFT를 선택한 회원에게 등록했습니다.')
+        return redirect('ui:nft-detail', collectible_id=item.pk)
+    return render(request, 'operations/nft_form.html', {'form': form, 'items': Paginator(NftItem.objects.select_related('member', 'performance').order_by('-issued_at'), 10).get_page(request.GET.get('page'))})
+
+
+@user_passes_test(lambda u: u.is_authenticated and u.is_staff)
+def reward_manage(request):
+    from .services import record_event_reward
+    form = RewardGrantForm(request.POST or None)
+    if request.method == 'POST' and form.is_valid():
+        _, created = record_event_reward(**form.cleaned_data)
+        messages.success(request, '보상 지급 기록을 저장했습니다.' if created else '이미 지급된 보상입니다. 기존 기록을 유지했습니다.')
+        return redirect('ui:reward-manage')
+    return render(request, 'operations/reward_form.html', {'form': form})
 
 DEMO_EVENTS = [
     dict(id='demo-1',title='EARLY BIRD 할인 이벤트',category='예매 이벤트',content='예시 공연의 사전 예매 할인 안내입니다. 대상 공연과 할인 조건을 확인하세요.',image='payment/images/booking-banner.webp'),
