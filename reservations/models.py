@@ -25,7 +25,7 @@ class Reservation(models.Model):
     reservation_status = models.CharField(
         max_length=20, choices=ReservationStatus.choices, default=ReservationStatus.PENDING_PAYMENT
     )
-    updated_at = models.DateTimeField(auto_now=True)
+    updated_at = models.DateTimeField(auto_now=True, null=True, blank=True)
 
     class Meta:
         db_table = "reservation"

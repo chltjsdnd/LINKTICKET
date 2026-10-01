@@ -45,27 +45,15 @@ class LoginView(APIView):
 
     def post(self, request):
 
-        username = request.data.get('username')
+        username = request.data.get('login_id', request.data.get('username'))
         password = request.data.get('password')
         
-        try:
-            # 1. DB에서 아이디로 유저를 직접 찾습니다.
-            user = User.objects.get(username=username)
-
-            
-            # 2. 비밀번호가 일치하는지 직접 검증합니다.
-            if user.check_password(password):
-                login(request, user)  # 세션 생성 (로그인 처리)
-                return Response({"message": "로그인 성공!"}, status=status.HTTP_200_OK)
-            else:
-
-                return Response({"error": "아이디 또는 비밀번호가 잘못되었습니다."}, status=status.HTTP_400_BAD_REQUEST)
-                
-        except User.DoesNotExist:
-
+        user = authenticate(request, username=username, password=password)
+        if user is None:
             return Response({"error": "아이디 또는 비밀번호가 잘못되었습니다."}, status=status.HTTP_400_BAD_REQUEST)
+        login(request, user)
+        return Response({"message": "로그인 성공!"}, status=status.HTTP_200_OK)
 
-       
 
 # 3. 회원가입 웹페이지 렌더링
 

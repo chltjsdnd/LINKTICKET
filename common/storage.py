@@ -22,7 +22,16 @@ class MountedStorage(FileSystemStorage):
         return super()._save(name, content)
 
 
+def nft_image_url(name):
+    # Resolving an existing URL must not require an upload mount.
+    if not name or not settings.NFT_MEDIA_URL or name.startswith(('http:', 'https:', '/')):
+        return ''
+    return FileSystemStorage(base_url=settings.NFT_MEDIA_URL).url(name)
+
+
 def nft_storage():
+    if not settings.NFT_UPLOADS_ENABLED:
+        raise ImproperlyConfigured('NFT uploads are disabled')
     # Construct per use so override_settings and development defaults remain valid.
     return MountedStorage(
         location=settings.NFT_MEDIA_ROOT or settings.MEDIA_ROOT,

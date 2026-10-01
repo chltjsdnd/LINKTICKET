@@ -10,10 +10,11 @@ from accounts.models import Member
 class NoticeType(models.TextChoices):
     """v2.3 수정본 13.6절 추가."""
 
-    NOTICE = "NOTICE", "공지"
-    EVENT = "EVENT", "이벤트"
-    GUIDE = "GUIDE", "안내"
-    MAINTENANCE = "MAINTENANCE", "점검"
+    # Existing MariaDB chk_notice_type stores Korean labels, not API codes.
+    NOTICE = "공지", "공지"
+    EVENT = "이벤트", "이벤트"
+    GUIDE = "안내", "안내"
+    MAINTENANCE = "점검", "점검"
 
 
 class Notice(models.Model):

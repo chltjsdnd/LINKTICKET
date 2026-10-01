@@ -1,6 +1,7 @@
 from uuid import uuid4
 from pathlib import Path
 from django import forms
+from django.conf import settings
 from common.storage import nft_storage
 from accounts.models import Member
 from reservations.models import Reservation
@@ -24,6 +25,8 @@ class CollectibleRegistrationForm(forms.ModelForm):
 
     def clean_image(self):
         image = self.cleaned_data.get('image')
+        if image and not settings.NFT_UPLOADS_ENABLED:
+            raise forms.ValidationError('NFT 신규 이미지 업로드는 현재 준비 중입니다.')
         if image and (image.size > 5*1024*1024 or image.image.format not in ['PNG','JPEG','WEBP']):
             raise forms.ValidationError('5MB 이하의 PNG, JPEG, WebP 이미지를 선택해주세요.')
         return image

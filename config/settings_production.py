@@ -39,13 +39,16 @@ db['CONN_MAX_AGE'] = 60
 db['CONN_HEALTH_CHECKS'] = True
 STATIC_ROOT = absolute_path('STATIC_ROOT')
 MEDIA_ROOT = absolute_path('MEDIA_ROOT')
-NFT_MEDIA_ROOT = absolute_path('NFT_MEDIA_ROOT')
+NFT_UPLOADS_ENABLED = os.environ.get('NFT_UPLOADS_ENABLED', 'False').lower() == 'true'
+NFT_MEDIA_ROOT = absolute_path('NFT_MEDIA_ROOT') if NFT_UPLOADS_ENABLED else None
 WEB_NFS_MOUNT = str(absolute_path('WEB_NFS_MOUNT'))
-NFT_NFS_MOUNT = str(absolute_path('NFT_NFS_MOUNT'))
-if MEDIA_ROOT == NFT_MEDIA_ROOT:
+NFT_NFS_MOUNT = str(absolute_path('NFT_NFS_MOUNT')) if NFT_UPLOADS_ENABLED else None
+if NFT_UPLOADS_ENABLED and MEDIA_ROOT == NFT_MEDIA_ROOT:
     raise ImproperlyConfigured('General media and NFT storage must be separated')
 MEDIA_URL = '/media/'
-NFT_MEDIA_URL = '/nft-media/'
+NFT_MEDIA_URL = os.environ.get('NFT_MEDIA_URL', '')
+if NFT_UPLOADS_ENABLED and not NFT_MEDIA_URL:
+    raise ImproperlyConfigured('NFT_MEDIA_URL is required for enabled NFT uploads')
 STORAGES = {
     'default': {'BACKEND': 'common.storage.MountedStorage', 'OPTIONS': {
         'location': MEDIA_ROOT, 'base_url': MEDIA_URL, 'mount_path': WEB_NFS_MOUNT,
@@ -53,6 +56,28 @@ STORAGES = {
     'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'},
 }
 REDIS_URL = required('REDIS_URL')
+from urllib.parse import urlsplit, urlunsplit
+# General Redis clients may use different logical DBs. Authentication sessions
+# must use the same DB on both WAS nodes, including cross-node logout deletion.
+SESSION_REDIS_DB = int(os.environ.get('SESSION_REDIS_DB', '0'))
+if SESSION_REDIS_DB < 0:
+    raise ImproperlyConfigured('SESSION_REDIS_DB must be nonnegative')
+_session_redis = urlsplit(REDIS_URL)
+SESSION_REDIS_URL = urlunsplit(_session_redis._replace(path='/' + str(SESSION_REDIS_DB), query=''))
+# Redis is shared by both WAS nodes; DB fallback preserves existing sessions.
+CACHES = {
+    'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'},
+    'sessions': {
+        'BACKEND': 'django.core.cache.backends.redis.RedisCache',
+        'LOCATION': SESSION_REDIS_URL,
+        'KEY_PREFIX': 'linkticket:sessions',
+        'OPTIONS': {'socket_connect_timeout': 5, 'socket_timeout': 5},
+    },
+}
+SESSION_ENGINE = 'django.contrib.sessions.backends.cached_db'
+SESSION_CACHE_ALIAS = 'sessions'
+# Existing production NFT relation columns are a separately tracked schema issue.
+COLLECTIBLE_LINKS_ENABLED = False
 SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = True
 SECURE_SSL_REDIRECT = True

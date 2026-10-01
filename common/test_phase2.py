@@ -17,9 +17,9 @@ from payments.mock_data import SEATS, PRICING
 
 class PhaseTwoTests(TestCase):
     def setUp(self):
-        self.user=Member.objects.create_user(username='owner',password='test-password-42')
-        self.other=Member.objects.create_user(username='other',password='test-password-42')
-        self.staff=Member.objects.create_user(username='staff',password='test-password-42',is_staff=True)
+        self.user=Member.objects.create_user(username='owner',email='owner@example.invalid',password='test-password-42')
+        self.other=Member.objects.create_user(username='other',email='other@example.invalid',password='test-password-42')
+        self.staff=Member.objects.create_user(username='staff',email='staff@example.invalid',password='test-password-42',is_staff=True)
         self.show=Performance.objects.create(performance_name='공연 A',genre='CONCERT',venue_name='공연장 A',address='서울',base_price=100000,total_seats=160,performance_status='PUBLISHED')
         self.schedule=PerformanceSchedule.objects.create(performance=self.show,performance_date='2026-12-20',start_time='19:00',end_time='21:00',sale_start_at=timezone.now(),sale_end_at=timezone.now()+timedelta(days=20))
         self.reservation=Reservation.objects.create(member=self.user,schedule=self.schedule,reservation_code='PRIVATE-RESERVATION-A',total_amount=100000,reservation_status='CONFIRMED')

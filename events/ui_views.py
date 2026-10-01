@@ -1,6 +1,6 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, user_passes_test
-from common.storage import nft_storage
+from common.storage import nft_image_url
 from django.core.paginator import Paginator
 from django.db.models import Q
 from django.http import Http404
@@ -16,7 +16,7 @@ def visible_collectibles(user):
     return DigitalCollectible.objects.filter(query).select_related('performance','member','source_reservation__schedule__performance','source_ticket')
 
 def present(item, user):
-    item.preview_url = nft_storage().url(item.image_path) if item.image_path and not item.image_path.startswith(('http:', 'https:', '/')) else ''
+    item.preview_url = nft_image_url(item.image_path)
     item.metadata_link = item.metadata_url if item.metadata_url.startswith(('https://','http://')) else ''
     item.is_favorite = user.is_authenticated and item.favorites.filter(member=user).exists()
     return item

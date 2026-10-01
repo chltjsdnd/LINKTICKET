@@ -11,7 +11,7 @@ urlpatterns = [
     path("api/", include("accounts.integration_urls")),
     # Django 기본 관리자 사이트. 명세서의 /api/admin/* (운영 관리 API)와 경로가
     # 겹치지 않도록 /admin-site/로 분리했다.
-    path("admin-site/", admin.site.urls),
+    # Native admin is deferred: production admin log references auth_user.
     path("api/", include("accounts.urls")),
     path("api/", include("catalog.urls")),
     path("api/", include("reservations.urls")),

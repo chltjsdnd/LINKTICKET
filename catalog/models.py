@@ -42,7 +42,7 @@ class Performance(models.Model):
     performance_id = models.AutoField(primary_key=True)
     performance_name = models.CharField(max_length=100)
     description = models.TextField(blank=True)
-    image = models.ImageField(upload_to="performances/", blank=True, validators=[validate_ui_image])
+    image = models.ImageField(upload_to="performances/", blank=True, null=True, validators=[validate_ui_image])
     latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
     longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
     venue_name = models.CharField(max_length=100)
@@ -54,7 +54,7 @@ class Performance(models.Model):
     )
     genre = models.CharField(max_length=20, choices=PerformanceGenre.choices)
     created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
+    updated_at = models.DateTimeField(auto_now=True, null=True, blank=True)
 
     class Meta:
         db_table = "performance"

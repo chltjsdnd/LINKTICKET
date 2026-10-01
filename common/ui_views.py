@@ -1,4 +1,6 @@
 from django import forms
+from django.conf import settings
+from django.core.exceptions import PermissionDenied
 from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
@@ -86,9 +88,9 @@ def detail(request, show_id):
 @ensure_csrf_cookie
 def signin(request):
     error = ''
-    target = request.GET.get('next') or request.POST.get('next') or reverse('ui:mypage')
+    target = request.GET.get('next') or request.POST.get('next') or reverse('ui:home')
     if not url_has_allowed_host_and_scheme(target, {request.get_host()}, require_https=request.is_secure()):
-        target = reverse('ui:mypage')
+        target = reverse('ui:home')
     if request.method == 'POST':
         user = authenticate(request, username=request.POST.get('username'), password=request.POST.get('password'))
         if user:
@@ -194,13 +196,16 @@ def mypage(request, section='profile'):
             messages.success(request, '비밀번호를 변경했습니다.')
             return redirect('ui:mypage')
         if section == 'notifications':
-            request.user.marketing_agree = bool(request.POST.get('marketing_agree'))
-            request.user.save(update_fields=['marketing_agree'])
-            messages.success(request, '알림 설정을 저장했습니다.')
-    from events.ui_views import present
-    collectibles = list(DigitalCollectible.objects.filter(member=request.user).select_related('performance','source_reservation'))
-    for item in collectibles: present(item, request.user)
-    reservation_rows = list(Reservation.objects.filter(member=request.user).select_related('schedule__performance').prefetch_related('reservation_seats__ticket'))
+            messages.info(request, '추가 회원정보 및 알림 설정 저장은 준비 중입니다.')
+    # Profile/login must not eagerly query unrelated NFT or booking tables.
+    collectibles = []
+    nft_links_enabled = getattr(settings, 'COLLECTIBLE_LINKS_ENABLED', True)
+    if section in ('nft', 'reservations') and nft_links_enabled:
+        from events.ui_views import present
+        collectibles = list(DigitalCollectible.objects.filter(member=request.user).select_related('performance','source_reservation'))
+        for item in collectibles:
+            present(item, request.user)
+    reservation_rows = list(Reservation.objects.filter(member=request.user).select_related('schedule__performance').prefetch_related('reservation_seats__ticket')) if section == 'reservations' else []
     if request.GET.get('reservation','').isdigit():
         reservation_rows = [row for row in reservation_rows if row.pk == int(request.GET['reservation'])]
     for row in reservation_rows:
@@ -209,10 +214,10 @@ def mypage(request, section='profile'):
     return page(request, 'ui/mypage.html', section=section, form=form, profile_form=profile_form,
         history=Paginator([r for r in reversed(request.session.get('payment_history',[])) if r.get('member_id') == request.user.pk],10).get_page(request.GET.get('mock_page')),
         reservations=Paginator(sorted(reservation_rows,key=lambda r:r.pk,reverse=True),10).get_page(request.GET.get('page')),
-        tickets=Paginator(Ticket.objects.filter(reservation_seat__reservation__member=request.user).select_related('reservation_seat__reservation__schedule__performance').order_by('-pk'),10).get_page(request.GET.get('page')),
-        coupons=Paginator(Coupon.objects.filter(member=request.user).order_by('-pk'),10).get_page(request.GET.get('page')),
+        tickets=Paginator(Ticket.objects.filter(reservation_seat__reservation__member=request.user).select_related('reservation_seat__reservation__schedule__performance','reservation_seat__seat').order_by('-pk') if section == 'tickets' else [],10).get_page(request.GET.get('page')),
+        coupons=Paginator(Coupon.objects.filter(member=request.user).only('coupon_name','discount_amount','coupon_status','expires_at').order_by('-pk') if section == 'coupons' else [],10).get_page(request.GET.get('page')),
         collectibles=Paginator(sorted(collectibles,key=lambda x:x.pk,reverse=True),12).get_page(request.GET.get('page')),
-        receipt=request.session.get('payment_receipt'), shows=catalog_rows()[0])
+        receipt=request.session.get('payment_receipt'), shows=catalog_rows()[0] if section == 'interests' else [], nft_links_enabled=nft_links_enabled)
 
 
 @ensure_csrf_cookie
@@ -221,8 +226,11 @@ def collected(request, page):
 
 
 @ensure_csrf_cookie
+@login_required
 def operations(request, page):
-    # Page shell contains no private data; APIs enforce existing staff/admin permissions.
+    allowed = ('ADMIN',) if page == 'admin' else ('ADMIN', 'STAFF')
+    if not request.user.is_active or request.user.role not in allowed:
+        raise PermissionDenied('접근 권한이 없습니다.')
     return render(request, f'operations/{page}.html', {'active': page})
 
 

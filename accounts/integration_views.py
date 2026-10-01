@@ -51,7 +51,7 @@ def members(request, section, member_id=None):
     if request.method == 'GET':
         users = User.objects.order_by('pk')
         if section == 'staff':
-            users = users.filter(is_staff=True, is_superuser=False)
+            users = users.filter(role='STAFF')
         return response([member_data(user) for user in users])
     try:
         data = json.loads(request.body)
@@ -65,8 +65,8 @@ def members(request, section, member_id=None):
         if not serializer.is_valid():
             return response(status=400, message=str(serializer.errors))
         user = serializer.save()
-        user.is_staff = True
-        user.save(update_fields=['is_staff'])
+        user.role = 'STAFF'
+        user.save(update_fields=['role'])
         return response(member_data(user), status=201)
     if request.method == 'PATCH' and member_id:
         user = User.objects.filter(pk=member_id).first()
@@ -76,7 +76,7 @@ def members(request, section, member_id=None):
             return response(status=400, message='관리자 계정은 이 화면에서 정지할 수 없습니다.')
         if data.get('member_status') not in ('ACTIVE', 'SUSPENDED'):
             return response(status=400, message='회원 상태를 확인해주세요.')
-        user.is_active = data['member_status'] == 'ACTIVE'
-        user.save(update_fields=['is_active'])
+        user.member_status = data['member_status']
+        user.save(update_fields=['member_status'])
         return response(member_data(user))
     return response(status=405)

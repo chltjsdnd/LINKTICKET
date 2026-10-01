@@ -101,6 +101,7 @@ else:
     }
 
 AUTH_USER_MODEL = "accounts.Member"
+AUTHENTICATION_BACKENDS = ["accounts.backends.ExistingMemberBackend"]
 
 LANGUAGE_CODE = "ko-kr"
 TIME_ZONE = "Asia/Seoul"
@@ -134,3 +135,5 @@ MEDIA_URL = '/media/'
 MEDIA_ROOT = Path(os.environ.get('MEDIA_ROOT', BASE_DIR / 'media'))
 NFT_MEDIA_ROOT = os.environ.get('NFT_MEDIA_ROOT') or None
 NFT_MEDIA_URL = os.environ.get('NFT_MEDIA_URL', MEDIA_URL)
+
+NFT_UPLOADS_ENABLED = True  # Local development; production defaults to disabled.

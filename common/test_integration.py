@@ -9,13 +9,13 @@ from payments.forms import MockPaymentForm
 class IntegrationTests(TestCase):
     def setUp(self):
         self.member = Member.objects.create_user(username='ui-test', password='test-only-pass-123', email='ui@example.invalid')
-        self.staff = Member.objects.create_user(username='staff-test', password='test-only-pass-123', is_staff=True)
+        self.staff = Member.objects.create_user(username='staff-test',email='staff-test@example.invalid', password='test-only-pass-123', is_staff=True)
         self.admin = Member.objects.create_superuser(username='admin-test', password='test-only-pass-123', email='admin@example.invalid')
 
     def test_public_pages_and_shared_shell(self):
         routes=['/','/login/','/register/','/performances/','/performance/demo-iu/','/booking/',
             '/booking/checkout/','/notices/','/events/','/events/detail/?id=1','/nft/',
-            '/nft/guide/','/nft/payment/?id=1','/nft/complete/?id=1','/dashboard/','/staff/',
+            '/nft/guide/','/nft/payment/?id=1','/nft/complete/?id=1',
             '/help/faq/','/help/terms/','/help/privacy/','/api/login/','/api/register/']
         for route in routes:
             with self.subTest(route=route):
@@ -40,9 +40,9 @@ class IntegrationTests(TestCase):
         csrf=client.cookies['csrftoken'].value
         res=client.post('/api/auth/login/',data=json.dumps({'login_id':'ui-test','password':'test-only-pass-123'}),content_type='application/json',HTTP_X_CSRFTOKEN=csrf)
         self.assertEqual(res.status_code,200)
-        self.assertEqual(res.json()['data']['role'],'MEMBER')
+        self.assertEqual(res.json()['data']['role'],'USER')
         res=self.client.post('/login/?next=https://example.invalid', {'username':'ui-test','password':'test-only-pass-123'})
-        self.assertEqual(res.url,'/mypage/')
+        self.assertEqual(res.url,'/')
 
     def test_member_pages(self):
         self.assertEqual(self.client.get('/mypage/').status_code,302)

@@ -1,8 +1,15 @@
 from django import forms
+from django.utils import timezone
 from accounts.models import Member
 from events.models import Event
 
 class ProfileForm(forms.ModelForm):
+    def clean_birth_date(self):
+        value = self.cleaned_data.get('birth_date')
+        if value and value > timezone.localdate():
+            raise forms.ValidationError('생년월일은 오늘 이후일 수 없습니다.')
+        return value
+
     class Meta:
         model = Member
         fields = ['first_name', 'phone_number', 'birth_date', 'gender']
